@@ -1,0 +1,94 @@
+# Moodbook
+
+**Taste, collected.** A library of web designs you like, kept on your own computer. Save screenshots while you browse, sort them into collections, write down what caught your eye, and let coding agents (Claude Code, Codex) use them as a mood board when they design for you.
+
+![Moodbook showing eight saved designs sorted into collections](docs/screenshot.png)
+
+The idea comes from the "taste vault" in Chase AI's video [The NEW Fable 5.2 Design Workflow](https://www.youtube.com/watch?v=lAE78Iorby0). Moodbook is an independent take on it, with a browser extension so saving a design takes one click.
+
+## What you get
+
+| Part | What it does |
+|---|---|
+| **Web app** (http://127.0.0.1:4610) | Browse, search and sort your references into collections. Add notes and tags, compare up to three side by side, and paste or drop in images. |
+| **Browser extension** (Chrome, Brave, other Chromium browsers) | Save the visible area, a selected area, one element, the full page, or a right-clicked image. The page's address is kept with it. |
+| **`moodbook` command** | `moodbook search dark pricing`, `moodbook add shot.png`, `moodbook prefs`… for you and for agents. |
+| **Agent skill** | Tells Claude Code and Codex to read your preferences and look at matching references before they design anything. |
+| **AI descriptions** (optional) | If [Claude Code](https://claude.com/claude-code) is installed, each new reference gets a short description of its layout, type, colours and mood, so you can search by words. |
+
+Everything is plain files in `~/Moodbook`: one folder per reference with a WebP image and a small JSON file. The library keeps its own git history and can sync between your computers.
+
+## Requirements
+
+- **Linux.** The setup script uses systemd and a desktop launcher entry. The app itself is plain Node.js and may run elsewhere with `npm start`, but only Linux has been tested so far.
+- **Node.js 22 or newer**, **ImageMagick 7** (the `magick` command) and **git**.
+- Optional: **Claude Code** (the `claude` command) for AI descriptions. Without it, Moodbook works the same, minus the descriptions.
+
+No npm packages to install: Moodbook has no dependencies.
+
+## Set up
+
+```bash
+git clone https://github.com/antoniro/moodbook.git
+cd moodbook
+bash scripts/install.sh
+```
+
+The script:
+- adds the `moodbook` command;
+- starts the web app now and at every login;
+- adds a "Moodbook" entry to your app launcher;
+- installs the agent skill for Claude Code and Codex.
+
+Run it again any time; it's safe to repeat. With `--hotkey`, it also adds a Meta+Shift+V shortcut that screenshots part of your screen into Moodbook (KDE Plasma).
+
+Then add the browser extension:
+
+1. Open `chrome://extensions` (Brave: `brave://extensions`) and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `extension/` folder.
+3. In the extension's options, paste the key printed by `cat ~/.config/moodbook/extension-token` and click **Test connection**.
+
+## Using it
+
+- **While browsing:** click the Moodbook button, or press **Alt+Shift+S** to select an area, **Alt+Shift+V** for the visible area, or **Alt+Shift+E** to pick one element. You can also right-click any image and choose **Save image to Moodbook**.
+- **In the web app:** sort new captures from the Inbox into collections, star favourites, and write what you like in **My preferences**. Agents read that page first.
+- **With agents:** ask Claude Code or Codex to design something "in my style" or "using my references". The skill makes them run `moodbook prefs` and `moodbook search`, and look at the matching images before they start.
+
+## Privacy
+
+- The web app only listens on your own computer (`127.0.0.1`).
+- The extension only sends screenshots to that local address, and only when you start a capture. Changes from the extension need the secret key from setup.
+- Nothing leaves your computer, with two exceptions you control. AI descriptions send each image to Anthropic through your own Claude Code. And if you add a git remote, the library syncs to it.
+
+The extension asks for broad permissions ("read and change all your data on all websites" and debugger access), because it needs to screenshot any page and stitch full-page captures. [extension/README.md](extension/README.md) explains each permission.
+
+## Settings
+
+Set these as environment variables, for example in the systemd service:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `MOODBOOK_DIR` | `~/Moodbook` | Where the library lives |
+| `MOODBOOK_PORT` | `4610` | Web app port |
+| `MOODBOOK_DESCRIBE` | `on` | `off` turns AI descriptions off |
+| `MOODBOOK_DESCRIBE_MODEL` | `claude-sonnet-5-5` | Model used for descriptions |
+
+If you turn descriptions on later, run `moodbook describe --all-missing` to describe the references you already have.
+
+## Sync between computers
+
+The library folder is a git repository that commits by itself. To sync two computers, give it a **private** remote once:
+
+```bash
+git -C ~/Moodbook remote add origin git@github.com:you/my-moodbook.git
+```
+
+Moodbook then pulls and pushes every 10 minutes.
+
+## Development
+
+`npm test` runs the tests (server helpers, web app helpers, extension logic and manifest). The HTTP API is described in [docs/API.md](docs/API.md).
+
+## Licence
+
+[MIT](LICENSE)

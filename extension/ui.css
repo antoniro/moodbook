@@ -1,0 +1,22 @@
+:root {
+  --bg: #0f1011; --surface: #17181a; --line: #2a2c2f; --ink: #ecebe6; --muted: #9a9ca0;
+  --accent: #3ce0cf; --on-accent: #062a26; --tint: #0f2b29; --ok: #3ce0cf; --err: #ff6b6b;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); cursor: pointer; text-underline-offset: 2px; }
+label { display: block; font: 500 10.5px/1.2 var(--mono); color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .08em; }
+code { font-family: var(--mono); }
+input, select { width: 100%; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+input::placeholder { color: var(--muted); }
+input:focus, select:focus { outline: 1px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+button { font: inherit; cursor: pointer; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: inherit; border-radius: 8px; padding: 6px 10px; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+.ok { color: var(--ok); }
+.err { color: var(--err); }
+.muted { color: var(--muted); }

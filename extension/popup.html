@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Moodbook</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    body { width: 320px; padding: 14px; }
+    header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    header img { width: 22px; height: 22px; }
+    header h1 { font-size: 14px; margin: 0; flex: 1; letter-spacing: .01em; }
+    header a { font-size: 12px; }
+    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .mode { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; min-height: 64px; text-align: left;
+      border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; }
+    .mode:hover:not(:disabled) { border-color: var(--accent); background: var(--tint); }
+    .mode strong { font-size: 13px; }
+    .mode span { font: 10.5px/1.3 var(--mono); color: var(--muted); }
+    .mode:disabled { opacity: .5; cursor: default; }
+    .field { margin-bottom: 10px; }
+    #status { min-height: 18px; margin-top: 4px; }
+    #queue { display: none; margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--tint); }
+    #queue .row { display: flex; align-items: center; gap: 8px; }
+    #queue .row span { flex: 1; }
+    #queue small { display: block; margin-top: 4px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <h1>Moodbook</h1>
+    <a id="open-vault" title="Open Moodbook">Open Moodbook</a>
+  </header>
+
+  <div class="modes">
+    <button class="mode" data-mode="visible"><strong>Visible area</strong><span>What you see now · Alt+Shift+V</span></button>
+    <button class="mode" data-mode="region"><strong>Select area</strong><span>Drag a box · Alt+Shift+S</span></button>
+    <button class="mode" data-mode="element"><strong>Pick element</strong><span>Click a part · Alt+Shift+E</span></button>
+    <button class="mode" data-mode="fullpage"><strong>Full page</strong><span>Top to bottom</span></button>
+  </div>
+
+  <div class="field">
+    <label for="collection">Collection</label>
+    <select id="collection"><option value="">Inbox</option></select>
+  </div>
+  <div class="field">
+    <label for="note">Note (optional)</label>
+    <input id="note" type="text" maxlength="500" placeholder="What do you like about it?">
+  </div>
+
+  <div id="status" role="status"></div>
+
+  <div id="queue">
+    <div class="row"><span id="queue-text"></span><button class="btn" id="retry">Retry now</button></div>
+    <small id="queue-error"></small>
+    <button class="btn" id="discard" style="display:none;margin-top:6px">Discard the ones that can't be sent</button>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

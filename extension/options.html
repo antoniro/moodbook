@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Moodbook options</title>
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    body { max-width: 620px; margin: 0 auto; padding: 32px 20px; font-size: 14px; }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+    header img { width: 36px; height: 36px; }
+    h1 { font-size: 20px; margin: 0; }
+    h2 { font-size: 15px; margin: 28px 0 8px; }
+    .field { margin-bottom: 14px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    code { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 12px; }
+    ol, ul { padding-left: 20px; } li { margin-bottom: 6px; }
+    #result { min-height: 20px; }
+  </style>
+</head>
+<body>
+  <header><img src="icons/icon128.png" alt=""><h1>Moodbook</h1></header>
+
+  <div class="field">
+    <label for="server">Moodbook server address</label>
+    <input id="server" type="url" placeholder="http://127.0.0.1:4610" spellcheck="false">
+  </div>
+  <div class="field">
+    <label for="token">Token</label>
+    <input id="token" type="password" placeholder="Paste the token here" spellcheck="false" autocomplete="off">
+    <p class="muted">The token is in the file <code>~/.config/moodbook/extension-token</code> on the computer that runs the Moodbook server
+      (the server creates it the first time it starts). Show it with <code>cat ~/.config/moodbook/extension-token</code>, copy it and paste it above.</p>
+  </div>
+  <div class="row">
+    <button class="btn primary" id="save">Save</button>
+    <button class="btn" id="test">Test connection</button>
+    <span id="result" role="status"></span>
+  </div>
+
+  <h2>How to use it</h2>
+  <ol>
+    <li>Start the Moodbook server on this computer (it listens on <code>http://127.0.0.1:4610</code> by default).</li>
+    <li>Click the Moodbook button in the toolbar and choose <b>Visible area</b>, <b>Select area</b>, <b>Pick element</b> or <b>Full page</b>.
+      Pick a collection and add a note if you like.</li>
+    <li>Right-click a picture and choose <b>Save image to Moodbook</b>, or right-click the page for <b>Save visible area</b> and <b>Select area…</b>.</li>
+    <li>Shortcuts: <b>Alt+Shift+S</b> select area, <b>Alt+Shift+V</b> visible area, <b>Alt+Shift+E</b> pick element. They save into the
+      collection you chose last. Change them at <code>chrome://extensions/shortcuts</code> (Brave: <code>brave://extensions/shortcuts</code>).</li>
+    <li>If the Moodbook server is not running, captures are kept and sent automatically every minute. The badge on the button shows how many are waiting.</li>
+    <li>Full page uses the browser's debugging tools for a moment, so a "started debugging this browser" bar flashes at the top. That is expected.</li>
+  </ol>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

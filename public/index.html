@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moodbook</title>
+  <meta name="description" content="Moodbook: the web designs that made you stop scrolling, in one local library.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to references</a>
+
+  <header class="topbar">
+    <button class="icon-btn menu-btn" type="button" id="menu-btn" aria-label="Show collections" aria-expanded="false" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="#all">
+      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path class="book" d="M11.3 6.2C9.3 4.8 6.5 4.4 3 4.8v13.4c3.3-.4 6.1.1 8.3 1.6zM12.7 6.2c2-1.4 4.8-1.8 8.3-1.4v13.4c-3.3-.4-6.1.1-8.3 1.6z"/></svg>
+      <span class="brand-name">Moodbook</span>
+    </a>
+    <span class="tagline">Taste, collected.</span>
+    <nav class="topbar-actions">
+      <a class="text-btn" href="#prefs" id="prefs-link">My preferences</a>
+      <button class="btn btn-primary" type="button" id="add-btn" aria-label="Add reference">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="add-label">Add</span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Library and collections"></aside>
+    <div class="scrim" id="scrim"></div>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
+
+  <div class="compare-bar" id="compare-bar" hidden></div>
+  <div class="drop-overlay" id="drop-overlay" hidden>
+    <div class="drop-card">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+      <p class="drop-title">Drop to add</p>
+      <p class="drop-sub" id="drop-sub">to the Inbox</p>
+    </div>
+  </div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

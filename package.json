@@ -1,0 +1,14 @@
+{
+  "name": "moodbook",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Your own library of web design references: save screenshots while you browse, sort them, and let coding agents use them as a mood board.",
+  "type": "module",
+  "bin": { "moodbook": "bin/moodbook.mjs" },
+  "scripts": {
+    "start": "node bin/moodbook.mjs serve",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" }
+}
