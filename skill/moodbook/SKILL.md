@@ -11,17 +11,14 @@ The `moodbook` command reads it (it works without the server running). Images ar
 
 ## Before designing anything
 
-1. Read their preferences, in their own words: `moodbook prefs`
-2. See how the library is organised: `moodbook collections`
-3. Search for references that fit the task. Every word must match, so search narrowly and try a few searches:
-   - `moodbook search pricing` · `moodbook search "dark mode"` · `moodbook search --collection "Dither Mono"` · `moodbook search --tag serif`
-   - `moodbook search` with no words lists everything (newest first); add `--limit 20`.
-   - `--json` gives full details, including the absolute `image` path.
-4. **Open 3 to 6 of the best matches and look at them.** The text descriptions are only an index; the picture is the reference.
-5. Before writing code, tell the owner which references you will draw from and exactly what you take from each (e.g. "the type scale and spacing of #20261116-114027-2d97, the halftone imagery from …"), and what you will avoid.
-6. Give the owner's own note and tags more weight than the AI description. If a note says what they liked, take that part, not the whole page.
+Ground the design in their references, not in generic defaults. Start from their preferences in their own words (`moodbook prefs`) and how the library is organised (`moodbook collections`), then find references that fit the task:
 
-If nothing fits, say so and ask whether to go with their preferences only, or have them add references first.
+- `moodbook search pricing` · `moodbook search "dark mode"` · `moodbook search --collection "Dither Mono"` · `moodbook search --tag serif`. Every word must match, so search narrowly and try a few.
+- `moodbook search` with no words lists everything (newest first); add `--limit 20`. `--json` gives full details, including the absolute `image` path.
+
+Open the best few matches and look at them: the text descriptions are only an index, the picture is the reference. Their own note and tags outweigh the AI description; if a note says what they liked, take that part, not the whole page.
+
+Before writing code, tell them which references you draw from and what you take from each (e.g. "the type scale and spacing of #20261116-114027-2d97"), and what you avoid, so they can redirect you early. If nothing fits, say so and ask whether to go with their preferences only, or have them add references first.
 
 ## Saving to Moodbook
 
