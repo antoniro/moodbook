@@ -27,11 +27,14 @@ export function commandExists(name) {
 // MOODBOOK_DESCRIBE and MOODBOOK_DESCRIBE_MODEL override it. Without either agent, Moodbook works the same,
 // just without descriptions.
 
+// Describing a screenshot is a small job: the defaults are a cheap model that reads images well, at low effort,
+// not whatever (possibly expensive) model the agent itself is set to use.
 export const ENGINES = {
-  claude: { label: 'Claude Code', command: 'claude', defaultModel: 'claude-sonnet-5-5' },
-  codex: { label: 'Codex', command: 'codex', defaultModel: '' }, // '' = the model set in your Codex config
+  claude: { label: 'Claude Code', command: 'claude', defaultModel: 'claude-haiku-5-5', defaultEffort: 'low' },
+  codex: { label: 'Codex', command: 'codex', defaultModel: 'gpt-6.1-terra', defaultEffort: 'low' },
 };
 export const DESCRIBE_CHOICES = ['auto', 'claude', 'codex', 'off'];
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const SETTINGS_FILE = path.join(CONFIG_DIR, 'settings.json');
 
 export function readSettings() {
@@ -45,7 +48,7 @@ export function writeSettings(patch) {
   return next;
 }
 
-/** Which agent writes descriptions right now: { choice, engine, model, reason, installed, fromEnv }. engine is null when off. */
+/** Which agent writes descriptions right now: { choice, engine, model, effort, reason, installed, fromEnv }. engine is null when off. */
 export function describeSetup({ settings = readSettings(), exists = commandExists } = {}) {
   const fromEnv = Boolean(env('DESCRIBE'));
   const raw = String(env('DESCRIBE') || settings.describe || 'auto').toLowerCase();
@@ -59,7 +62,9 @@ export function describeSetup({ settings = readSettings(), exists = commandExist
   } else if (installed[choice]) engine = choice;
   else reason = `AI descriptions are off: ${ENGINES[choice].label} (\`${ENGINES[choice].command}\`) is not installed.`;
   const model = engine ? String(env('DESCRIBE_MODEL') || settings.describeModel || ENGINES[engine].defaultModel) : '';
-  return { choice, engine, model, reason, installed, fromEnv };
+  const wanted = String(env('DESCRIBE_EFFORT') || settings.describeEffort || '').toLowerCase();
+  const effort = engine ? (EFFORTS.includes(wanted) ? wanted : ENGINES[engine].defaultEffort) : '';
+  return { choice, engine, model, effort, reason, installed, fromEnv };
 }
 
 /** The `ai` field a new reference starts with. */

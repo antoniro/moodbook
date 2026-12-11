@@ -4,7 +4,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PORT, HOST, VAULT_DIR, extensionToken, newAi, describeSetup, readSettings, writeSettings, DESCRIBE_CHOICES, ENGINES } from './config.mjs';
+import { PORT, HOST, VAULT_DIR, extensionToken, newAi, describeSetup, readSettings, writeSettings, DESCRIBE_CHOICES, ENGINES, EFFORTS } from './config.mjs';
 import * as store from './store.mjs';
 import { storeImage, decodeDataUrl, ensureThumb } from './images.mjs';
 import { enqueue, enqueuePending, setDescribeListener } from './describe.mjs';
@@ -113,8 +113,10 @@ function aiSettings() {
   return {
     describe: settings.describe || 'auto',
     describeModel: settings.describeModel || '',
-    engines: Object.fromEntries(Object.entries(ENGINES).map(([k, e]) => [k, { label: e.label, installed: setup.installed[k], defaultModel: e.defaultModel }])),
-    active: { engine: setup.engine, model: setup.model, reason: setup.reason, fromEnv: setup.fromEnv },
+    describeEffort: settings.describeEffort || '',
+    efforts: EFFORTS,
+    engines: Object.fromEntries(Object.entries(ENGINES).map(([k, e]) => [k, { label: e.label, installed: setup.installed[k], defaultModel: e.defaultModel, defaultEffort: e.defaultEffort }])),
+    active: { engine: setup.engine, model: setup.model, effort: setup.effort, reason: setup.reason, fromEnv: setup.fromEnv },
   };
 }
 
@@ -236,6 +238,10 @@ async function route(req, res) {
       patch.describe = body.describe;
     }
     if (body.describeModel !== undefined) patch.describeModel = String(body.describeModel).trim().slice(0, 100);
+    if (body.describeEffort !== undefined) {
+      if (body.describeEffort && !EFFORTS.includes(body.describeEffort)) return send(res, 400, { error: `describeEffort must be empty or one of ${EFFORTS.join(', ')}` });
+      patch.describeEffort = body.describeEffort;
+    }
     writeSettings(patch);
     changed('settings');
     return send(res, 200, aiSettings());

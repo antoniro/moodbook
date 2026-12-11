@@ -69,11 +69,21 @@ Pick who writes descriptions at the bottom of **My preferences** in the web app,
 ```bash
 moodbook ai                    # show the current choice and what is installed
 moodbook ai codex              # auto | claude | codex | off
-moodbook ai claude --model claude-haiku-5-5
-moodbook ai --model ""         # back to the default model
+moodbook ai claude --model claude-sonnet-5-5
+moodbook ai --effort medium    # low | medium | high | xhigh | max
+moodbook ai --model "" --effort ""   # back to the defaults
 ```
 
-**Automatic** (the default) uses Claude Code if it is installed, otherwise Codex. The default model is `claude-sonnet-5-5` for Claude Code; for Codex it's whatever model your Codex settings use. Each computer keeps its own choice, in `~/.config/moodbook/settings.json`.
+**Automatic** (the default) uses Claude Code if it is installed, otherwise Codex.
+
+Describing a screenshot is a small job, so Moodbook does not use the model your agent is set to (which may be its most expensive one). By default it uses a low-cost model that reads images well, at low effort:
+
+| Agent | Default model | Default effort |
+|---|---|---|
+| Claude Code | `claude-haiku-5-5` | low |
+| Codex | `gpt-6.1-terra` | low |
+
+In a side-by-side test, Haiku's descriptions and tags were close to Sonnet's at about a tenth of the cost and the same speed (about 12 seconds); Sonnet noticed a few more small details. Each computer keeps its own choice, in `~/.config/moodbook/settings.json`.
 
 If you turn descriptions on later, run `moodbook describe --all-missing` to describe the references you already have.
 
@@ -87,6 +97,7 @@ Set these as environment variables, for example in the systemd service:
 | `MOODBOOK_PORT` | `4610` | Web app port |
 | `MOODBOOK_DESCRIBE` | (your choice above) | `auto`, `claude`, `codex` or `off`; overrides the choice made in the app |
 | `MOODBOOK_DESCRIBE_MODEL` | (your choice above) | Model used for descriptions; overrides the app |
+| `MOODBOOK_DESCRIBE_EFFORT` | (your choice above) | Effort used for descriptions; overrides the app |
 
 ## Sync between computers
 

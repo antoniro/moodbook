@@ -25,8 +25,15 @@ test('an explicit choice is used only when that agent is installed', () => {
   assert.equal(describeSetup({ settings: { describe: 'off' }, exists: only('claude') }).engine, null);
 });
 
-test('model: your choice, else the agent default (Codex: its own config)', () => {
-  assert.equal(describeSetup({ settings: {}, exists: only('claude') }).model, 'claude-sonnet-5-5');
-  assert.equal(describeSetup({ settings: { describe: 'codex' }, exists: only('codex') }).model, '');
+test('model: your choice, else a low-cost default for that agent', () => {
+  assert.equal(describeSetup({ settings: {}, exists: only('claude') }).model, 'claude-haiku-5-5');
+  assert.equal(describeSetup({ settings: { describe: 'codex' }, exists: only('codex') }).model, 'gpt-6.1-terra');
   assert.equal(describeSetup({ settings: { describe: 'codex', describeModel: 'gpt-5.5' }, exists: only('codex') }).model, 'gpt-5.5');
+});
+
+test('effort: your choice if valid, else low', () => {
+  assert.equal(describeSetup({ settings: {}, exists: only('claude') }).effort, 'low');
+  assert.equal(describeSetup({ settings: { describeEffort: 'high' }, exists: only('claude') }).effort, 'high');
+  assert.equal(describeSetup({ settings: { describeEffort: 'bogus' }, exists: only('codex') }).effort, 'low');
+  assert.equal(describeSetup({ settings: { describe: 'off', describeEffort: 'high' }, exists: only('claude') }).effort, '');
 });

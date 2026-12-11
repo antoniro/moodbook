@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { BASE_URL, VAULT_DIR, newAi, describeSetup, writeSettings, DESCRIBE_CHOICES, ENGINES } from '../src/config.mjs';
+import { BASE_URL, VAULT_DIR, newAi, describeSetup, writeSettings, DESCRIBE_CHOICES, ENGINES, EFFORTS } from '../src/config.mjs';
 import * as store from '../src/store.mjs';
 
 const HELP = `moodbook: your library of web design references
@@ -18,7 +18,7 @@ const HELP = `moodbook: your library of web design references
   moodbook collections [--json]          Collections and how many references each holds
   moodbook prefs                         Print "My preferences" (what the owner likes, in their words)
   moodbook describe <id>|--all-missing   (Re)write AI descriptions (needs the server running)
-  moodbook ai [auto|claude|codex|off] [--model M]
+  moodbook ai [auto|claude|codex|off] [--model M] [--effort low|medium|high|xhigh|max]
                                          Show or choose who writes AI descriptions on this computer
                                          (Claude Code or Codex; --model "" goes back to the default)
   moodbook sync                          Commit and sync with the other machine now
@@ -133,16 +133,21 @@ async function main() {
       return;
     }
     case 'ai': {
-      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { model: { type: 'string' } } });
+      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { model: { type: 'string' }, effort: { type: 'string' } } });
       const choice = positionals[0];
       if (choice && !DESCRIBE_CHOICES.includes(choice)) throw new Error(`Choose one of: ${DESCRIBE_CHOICES.join(', ')}`);
-      if (choice || values.model !== undefined) {
-        writeSettings({ ...(choice ? { describe: choice } : {}), ...(values.model !== undefined ? { describeModel: values.model.trim() } : {}) });
-      }
+      if (values.effort && !EFFORTS.includes(values.effort)) throw new Error(`Effort must be one of: ${EFFORTS.join(', ')}`);
+      const patch = {
+        // Model names belong to one agent, so switching agents goes back to the new agent's default model.
+        ...(choice ? { describe: choice, describeModel: '' } : {}),
+        ...(values.model !== undefined ? { describeModel: values.model.trim() } : {}),
+        ...(values.effort !== undefined ? { describeEffort: values.effort } : {}),
+      };
+      if (Object.keys(patch).length) writeSettings(patch);
       const s = describeSetup();
       const installed = Object.entries(ENGINES).map(([k, e]) => `${e.label}: ${s.installed[k] ? 'installed' : 'not installed'}`).join(', ');
       console.log(`Choice: ${s.choice}${s.fromEnv ? ' (from MOODBOOK_DESCRIBE)' : ''}`);
-      console.log(s.engine ? `Now using: ${ENGINES[s.engine].label} with ${s.model || 'its default model'}` : s.reason);
+      console.log(s.engine ? `Now using: ${ENGINES[s.engine].label} with ${s.model || 'its default model'}, ${s.effort} effort` : s.reason);
       console.log(installed);
       return;
     }

@@ -47,7 +47,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
 | POST | `/api/items/:id/describe` | Re-run the AI description (202) |
 | GET/POST | `/api/collections` | POST `{name, description?}` → 201 `{collection}` |
 | PATCH/DELETE | `/api/collections/:slug` | PATCH `{name?, description?}`. DELETE moves its references back to the Inbox. |
-| GET/PUT | `/api/settings` | AI choice for this machine. PUT `{describe?: auto|claude|codex|off, describeModel?}`. Both return `{describe, describeModel, engines: {claude, codex: {label, installed, defaultModel}}, active: {engine, model, reason, fromEnv}}` |
+| GET/PUT | `/api/settings` | AI choice for this machine. PUT `{describe?: auto|claude|codex|off, describeModel?, describeEffort?: ''|low|medium|high|xhigh|max}` (empty means the default). Both return `{describe, describeModel, describeEffort, efforts, engines: {claude, codex: {label, installed, defaultModel, defaultEffort}}, active: {engine, model, effort, reason, fromEnv}}` |
 | GET/PUT | `/api/preferences` | `{text}`: markdown, "My preferences" in the owner's words |
 | GET/POST | `/api/sync` | status / sync now: `{enabled, remote, lastSync, lastError}` |
 | GET | `/api/events` | Server-Sent Events: `item` `{id, action: added|updated|deleted}`, `collections`, `preferences`, `reload` (refetch everything) |

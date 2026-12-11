@@ -387,6 +387,7 @@ async function showPrefs() {
 function aiSettingsSection() {
   const select = h('select', { class: 'select', id: 'ai-engine', disabled: true });
   const model = h('input', { type: 'text', id: 'ai-model', autocomplete: 'off', spellcheck: 'false', disabled: true });
+  const effort = h('select', { class: 'select', id: 'ai-effort', disabled: true });
   const status = h('p', { class: 'ai-settings-status muted small', 'aria-live': 'polite' });
   const section = h('section', { class: 'ai-settings', 'aria-labelledby': 'ai-settings-title' },
     h('h2', { class: 'section-title', id: 'ai-settings-title' }, 'AI descriptions'),
@@ -394,7 +395,8 @@ function aiSettingsSection() {
       'After each save, an AI writes a short description and tags so you can search by words. It uses a coding agent already on this computer, and the image goes to that agent’s company (Anthropic for Claude Code, OpenAI for Codex).'),
     h('div', { class: 'ai-settings-row' },
       h('div', { class: 'field' }, h('label', { for: 'ai-engine' }, 'Written by'), select),
-      h('div', { class: 'field' }, h('label', { for: 'ai-model' }, 'Model (optional)'), model)),
+      h('div', { class: 'field' }, h('label', { for: 'ai-model' }, 'Model (optional)'), model),
+      h('div', { class: 'field' }, h('label', { for: 'ai-effort' }, 'Effort'), effort)),
     status);
 
   let current = null;
@@ -409,21 +411,29 @@ function aiSettingsSection() {
     select.value = s.describe;
     model.value = s.describeModel;
     const engine = s.active.engine || (s.describe in s.engines ? s.describe : null);
-    model.placeholder = engine && s.engines[engine].defaultModel ? s.engines[engine].defaultModel : 'The default model of your Codex settings';
-    select.disabled = model.disabled = s.active.fromEnv;
+    model.placeholder = engine ? s.engines[engine].defaultModel : '';
+    const defaultEffort = engine ? s.engines[engine].defaultEffort : 'low';
+    effort.replaceChildren(
+      h('option', { value: '' }, `Default (${defaultEffort})`),
+      ...s.efforts.map((e) => h('option', { value: e }, e)));
+    effort.value = s.describeEffort;
+    select.disabled = model.disabled = effort.disabled = s.active.fromEnv;
     model.disabled ||= s.describe === 'off';
+    effort.disabled ||= s.describe === 'off';
     status.textContent = s.active.fromEnv
       ? 'Set by the MOODBOOK_DESCRIBE environment variable on this computer; change it there.'
       : s.active.engine
-        ? `Now using ${s.engines[s.active.engine].label}${s.active.model ? ` with ${s.active.model}` : ' with its default model'}.`
+        ? `Now using ${s.engines[s.active.engine].label} with ${s.active.model || 'its default model'}, ${s.active.effort} effort. The defaults are a low-cost model that reads images well.`
         : s.active.reason;
   };
   const save = async (patch) => {
     try { render(await api.saveSettings(patch)); toast('AI setting saved', { kind: 'success' }); }
     catch (err) { toast(err.message, { kind: 'error' }); if (current) render(current); }
   };
-  select.addEventListener('change', () => save({ describe: select.value }));
+  // Model names belong to one agent, so switching agents goes back to the new agent's default model.
+  select.addEventListener('change', () => save({ describe: select.value, describeModel: '' }));
   model.addEventListener('change', () => save({ describeModel: model.value }));
+  effort.addEventListener('change', () => save({ describeEffort: effort.value }));
   api.getSettings().then(render).catch((err) => { status.textContent = err.message; });
   return section;
 }

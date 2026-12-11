@@ -27,7 +27,7 @@ export function enqueue(id) {
 /** On server start: pick up references added while the server was off. */
 export async function enqueuePending() {
   const setup = describeSetup();
-  if (setup.engine) console.log(`AI descriptions: ${setup.engine}${setup.model ? ` (${setup.model})` : ''}`);
+  if (setup.engine) console.log(`AI descriptions: ${setup.engine} (${setup.model || 'default model'}, ${setup.effort} effort)`);
   else console.log(`${setup.reason} Run \`moodbook describe --all-missing\` after turning them on.`);
   // Only this machine's captures: the other machine describes its own, and sync brings the result over.
   for (const item of await allItems()) {
@@ -84,16 +84,17 @@ function run(command, args, cwd, env = {}) {
 
 /** Each engine returns the model's reply text. */
 const engines = {
-  async claude(item, collections, model, cwd) {
+  async claude(item, collections, { model, effort }, cwd) {
     const raw = await run('claude', [
       '-p', prompt(item, collections, 'Use the Read tool to open the screenshot at ./image.webp (it is in the current folder).'),
       ...(model ? ['--model', model] : []),
+      ...(effort ? ['--effort', effort] : []),
       '--allowedTools', 'Read',
       '--output-format', 'json',
     ], cwd, { CLAUDE_CODE_ENTRYPOINT: 'moodbook' });
     return String(JSON.parse(raw).result ?? '');
   },
-  async codex(item, collections, model, cwd) {
+  async codex(item, collections, { model, effort }, cwd) {
     const outFile = path.join(os.tmpdir(), `moodbook-codex-${item.id}-${process.pid}.txt`);
     try {
       await run('codex', [
@@ -106,6 +107,7 @@ const engines = {
         '--output-schema', SCHEMA_FILE,
         '-o', outFile,
         ...(model ? ['--model', model] : []),
+        ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
         prompt(item, collections, 'The screenshot is attached.'),
       ], cwd);
       return fs.readFileSync(outFile, 'utf8');
@@ -123,7 +125,7 @@ function parseJson(text) {
 }
 
 /** Turns a reply into the stored `ai` fields. Lists become comma-separated text where text is expected. */
-export function toAi(data, collections, { engine, model }) {
+export function toAi(data, collections, { engine, model, effort }) {
   const text = (v) => (Array.isArray(v) ? v.map(String).join(', ') : String(v ?? '')).trim();
   const tags = Array.isArray(data.tags) ? data.tags : String(data.tags || '').split(',');
   const suggested = collections.find((c) => c.name.toLowerCase() === text(data.suggestedCollection).toLowerCase());
@@ -131,6 +133,7 @@ export function toAi(data, collections, { engine, model }) {
     status: 'done',
     engine,
     model: model || 'default',
+    ...(effort ? { effort } : {}),
     at: new Date().toISOString(),
     title: text(data.title).slice(0, 120),
     description: text(data.description),
@@ -153,7 +156,7 @@ export async function describe(id) {
   onChange(id);
   const collections = await listCollections();
   try {
-    const reply = await engines[setup.engine](item, collections, setup.model, itemDir(id));
+    const reply = await engines[setup.engine](item, collections, setup, itemDir(id));
     const ai = toAi(parseJson(reply), collections, setup);
     const current = await getItem(id);
     if (!current) return;
