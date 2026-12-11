@@ -14,7 +14,7 @@ The idea comes from the "taste vault" in Chase AI's video [The NEW Fable 5.2 Des
 | **Browser extension** (Chrome, Brave, other Chromium browsers) | Save the visible area, a selected area, one element, the full page, or a right-clicked image. The page's address is kept with it. |
 | **`moodbook` command** | `moodbook search dark pricing`, `moodbook add shot.png`, `moodbook prefs`… for you and for agents. |
 | **Agent skill** | Tells Claude Code and Codex to read your preferences and look at matching references before they design anything. |
-| **AI descriptions** (optional) | If [Claude Code](https://claude.com/claude-code) is installed, each new reference gets a short description of its layout, type, colours and mood, so you can search by words. |
+| **AI descriptions** (optional) | If [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex) is installed, each new reference gets a short description of its layout, type, colours and mood, so you can search by words. |
 
 Everything is plain files in `~/Moodbook`: one folder per reference with a WebP image and a small JSON file. The library keeps its own git history and can sync between your computers.
 
@@ -22,7 +22,7 @@ Everything is plain files in `~/Moodbook`: one folder per reference with a WebP 
 
 - **Linux.** The setup script uses systemd and a desktop launcher entry. The app itself is plain Node.js and may run elsewhere with `npm start`, but only Linux has been tested so far.
 - **Node.js 22 or newer**, **ImageMagick 7** (the `magick` command) and **git**.
-- Optional: **Claude Code** (the `claude` command) for AI descriptions. Without it, Moodbook works the same, minus the descriptions.
+- Optional: **Claude Code** (`claude`) or **Codex** (`codex`) for AI descriptions. Without either, Moodbook works the same, minus the descriptions.
 
 No npm packages to install: Moodbook has no dependencies.
 
@@ -58,9 +58,24 @@ Then add the browser extension:
 
 - The web app only listens on your own computer (`127.0.0.1`).
 - The extension only sends screenshots to that local address, and only when you start a capture. Changes from the extension need the secret key from setup.
-- Nothing leaves your computer, with two exceptions you control. AI descriptions send each image to Anthropic through your own Claude Code. And if you add a git remote, the library syncs to it.
+- Nothing leaves your computer, with two exceptions you control. AI descriptions send each image to Anthropic (Claude Code) or OpenAI (Codex), through your own account. And if you add a git remote, the library syncs to it.
 
 The extension asks for broad permissions ("read and change all your data on all websites" and debugger access), because it needs to screenshot any page and stitch full-page captures. [extension/README.md](extension/README.md) explains each permission.
+
+## Choosing the AI
+
+Pick who writes descriptions at the bottom of **My preferences** in the web app, or with `moodbook ai`:
+
+```bash
+moodbook ai                    # show the current choice and what is installed
+moodbook ai codex              # auto | claude | codex | off
+moodbook ai claude --model claude-haiku-5-5
+moodbook ai --model ""         # back to the default model
+```
+
+**Automatic** (the default) uses Claude Code if it is installed, otherwise Codex. The default model is `claude-sonnet-5-5` for Claude Code; for Codex it's whatever model your Codex settings use. Each computer keeps its own choice, in `~/.config/moodbook/settings.json`.
+
+If you turn descriptions on later, run `moodbook describe --all-missing` to describe the references you already have.
 
 ## Settings
 
@@ -70,10 +85,8 @@ Set these as environment variables, for example in the systemd service:
 |---|---|---|
 | `MOODBOOK_DIR` | `~/Moodbook` | Where the library lives |
 | `MOODBOOK_PORT` | `4610` | Web app port |
-| `MOODBOOK_DESCRIBE` | `on` | `off` turns AI descriptions off |
-| `MOODBOOK_DESCRIBE_MODEL` | `claude-sonnet-5-5` | Model used for descriptions |
-
-If you turn descriptions on later, run `moodbook describe --all-missing` to describe the references you already have.
+| `MOODBOOK_DESCRIBE` | (your choice above) | `auto`, `claude`, `codex` or `off`; overrides the choice made in the app |
+| `MOODBOOK_DESCRIBE_MODEL` | (your choice above) | Model used for descriptions; overrides the app |
 
 ## Sync between computers
 

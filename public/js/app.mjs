@@ -368,7 +368,8 @@ async function showPrefs() {
       textarea,
       h('div', { class: 'prefs-foot' },
         h('span', { class: 'muted small' }, 'Markdown. Ctrl+S saves.'),
-        status, saveBtn)));
+        status, saveBtn)),
+    aiSettingsSection());
   prefs = { textarea, status, saveBtn, dirty: false };
   document.title = 'My preferences · Moodbook';
   textarea.disabled = true;
@@ -380,6 +381,51 @@ async function showPrefs() {
   textarea.focus();
   textarea.setSelectionRange(0, 0);
   window.scrollTo(0, 0);
+}
+
+/** "AI descriptions": which coding agent on this computer describes new references. Saves on change. */
+function aiSettingsSection() {
+  const select = h('select', { class: 'select', id: 'ai-engine', disabled: true });
+  const model = h('input', { type: 'text', id: 'ai-model', autocomplete: 'off', spellcheck: 'false', disabled: true });
+  const status = h('p', { class: 'ai-settings-status muted small', 'aria-live': 'polite' });
+  const section = h('section', { class: 'ai-settings', 'aria-labelledby': 'ai-settings-title' },
+    h('h2', { class: 'section-title', id: 'ai-settings-title' }, 'AI descriptions'),
+    h('p', { class: 'muted small ai-settings-intro' },
+      'After each save, an AI writes a short description and tags so you can search by words. It uses a coding agent already on this computer, and the image goes to that agent’s company (Anthropic for Claude Code, OpenAI for Codex).'),
+    h('div', { class: 'ai-settings-row' },
+      h('div', { class: 'field' }, h('label', { for: 'ai-engine' }, 'Written by'), select),
+      h('div', { class: 'field' }, h('label', { for: 'ai-model' }, 'Model (optional)'), model)),
+    status);
+
+  let current = null;
+  const render = (s) => {
+    current = s;
+    const opt = (value, text, ok = true) => h('option', { value, disabled: !ok }, ok ? text : `${text} (not installed)`);
+    select.replaceChildren(
+      opt('auto', 'Automatic: Claude Code, or Codex if Claude Code is missing'),
+      opt('claude', 'Claude Code', s.engines.claude.installed),
+      opt('codex', 'Codex', s.engines.codex.installed),
+      opt('off', 'Off'));
+    select.value = s.describe;
+    model.value = s.describeModel;
+    const engine = s.active.engine || (s.describe in s.engines ? s.describe : null);
+    model.placeholder = engine && s.engines[engine].defaultModel ? s.engines[engine].defaultModel : 'The default model of your Codex settings';
+    select.disabled = model.disabled = s.active.fromEnv;
+    model.disabled ||= s.describe === 'off';
+    status.textContent = s.active.fromEnv
+      ? 'Set by the MOODBOOK_DESCRIBE environment variable on this computer; change it there.'
+      : s.active.engine
+        ? `Now using ${s.engines[s.active.engine].label}${s.active.model ? ` with ${s.active.model}` : ' with its default model'}.`
+        : s.active.reason;
+  };
+  const save = async (patch) => {
+    try { render(await api.saveSettings(patch)); toast('AI setting saved', { kind: 'success' }); }
+    catch (err) { toast(err.message, { kind: 'error' }); if (current) render(current); }
+  };
+  select.addEventListener('change', () => save({ describe: select.value }));
+  model.addEventListener('change', () => save({ describeModel: model.value }));
+  api.getSettings().then(render).catch((err) => { status.textContent = err.message; });
+  return section;
 }
 
 async function savePrefs() {

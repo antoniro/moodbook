@@ -37,6 +37,8 @@ export const createCollection = (fields) => api('/api/collections', { method: 'P
 export const updateCollection = (slug, patch) => api(`/api/collections/${encodeURIComponent(slug)}`, { method: 'PATCH', body: patch }).then((d) => d.collection);
 export const deleteCollection = (slug) => api(`/api/collections/${encodeURIComponent(slug)}`, { method: 'DELETE' });
 
+export const getSettings = () => api('/api/settings');
+export const saveSettings = (patch) => api('/api/settings', { method: 'PUT', body: patch });
 export const getPreferences = () => api('/api/preferences').then((d) => d.text);
 export const savePreferences = (text) => api('/api/preferences', { method: 'PUT', body: { text } });
 

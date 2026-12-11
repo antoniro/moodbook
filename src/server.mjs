@@ -4,7 +4,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PORT, HOST, VAULT_DIR, extensionToken, newAi, DESCRIBE_ENABLED, DESCRIBE_OFF_REASON } from './config.mjs';
+import { PORT, HOST, VAULT_DIR, extensionToken, newAi, describeSetup, readSettings, writeSettings, DESCRIBE_CHOICES, ENGINES } from './config.mjs';
 import * as store from './store.mjs';
 import { storeImage, decodeDataUrl, ensureThumb } from './images.mjs';
 import { enqueue, enqueuePending, setDescribeListener } from './describe.mjs';
@@ -106,6 +106,18 @@ function present(item) {
 }
 
 // ---- add a reference (used by the page, the extension and the CLI) ---------
+/** What the web app needs to show the AI description choice. */
+function aiSettings() {
+  const settings = readSettings();
+  const setup = describeSetup({ settings });
+  return {
+    describe: settings.describe || 'auto',
+    describeModel: settings.describeModel || '',
+    engines: Object.fromEntries(Object.entries(ENGINES).map(([k, e]) => [k, { label: e.label, installed: setup.installed[k], defaultModel: e.defaultModel }])),
+    active: { engine: setup.engine, model: setup.model, reason: setup.reason, fromEnv: setup.fromEnv },
+  };
+}
+
 export async function addReference({ image, title = '', sourceUrl = '', pageTitle = '', captureType = 'upload', collection = null, tags = [], note = '' }) {
   const buf = Buffer.isBuffer(image) ? image : decodeDataUrl(image);
   if (!buf) throw Object.assign(new Error('Send the image as a data: URL in "image".'), { status: 400 });
@@ -152,7 +164,7 @@ async function route(req, res) {
     return;
   }
 
-  if (p === '/api/health') return send(res, 200, { ok: true, vault: VAULT_DIR, host: os.hostname(), sync: sync.status, describe: DESCRIBE_ENABLED }, cors);
+  if (p === '/api/health') return send(res, 200, { ok: true, vault: VAULT_DIR, host: os.hostname(), sync: sync.status, describe: describeSetup().engine}, cors);
 
   // The extension calls this with its token to check it is set up correctly.
   if (p === '/api/extension/check' && m === 'POST') return send(res, 200, { ok: true }, cors);
@@ -193,7 +205,8 @@ async function route(req, res) {
   if (mm && m === 'POST') {
     const item = await store.getItem(mm[1]);
     if (!item) return send(res, 404, { error: 'Not found' });
-    if (!DESCRIBE_ENABLED) return send(res, 409, { error: DESCRIBE_OFF_REASON });
+    const setup = describeSetup();
+    if (!setup.engine) return send(res, 409, { error: setup.reason });
     await store.updateItem(item.id, { ai: { status: 'pending' } });
     enqueue(item.id);
     changed('item', { id: item.id, action: 'updated' });
@@ -214,6 +227,19 @@ async function route(req, res) {
     if (m === 'DELETE') { const ok = await store.deleteCollection(mm[1]); changed('collections'); return send(res, ok ? 200 : 404, { ok }); }
   }
 
+  if (p === '/api/settings' && m === 'GET') return send(res, 200, aiSettings());
+  if (p === '/api/settings' && m === 'PUT') {
+    const body = await readJson(req);
+    const patch = {};
+    if (body.describe !== undefined) {
+      if (!DESCRIBE_CHOICES.includes(body.describe)) return send(res, 400, { error: `describe must be one of ${DESCRIBE_CHOICES.join(', ')}` });
+      patch.describe = body.describe;
+    }
+    if (body.describeModel !== undefined) patch.describeModel = String(body.describeModel).trim().slice(0, 100);
+    writeSettings(patch);
+    changed('settings');
+    return send(res, 200, aiSettings());
+  }
   if (p === '/api/preferences' && m === 'GET') return send(res, 200, { text: await store.readPreferences() });
   if (p === '/api/preferences' && m === 'PUT') { const body = await readJson(req); await store.writePreferences(body.text ?? ''); changed('preferences'); return send(res, 200, { ok: true }); }
 

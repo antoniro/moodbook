@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { BASE_URL, VAULT_DIR, newAi } from '../src/config.mjs';
+import { BASE_URL, VAULT_DIR, newAi, describeSetup, writeSettings, DESCRIBE_CHOICES, ENGINES } from '../src/config.mjs';
 import * as store from '../src/store.mjs';
 
 const HELP = `moodbook: your library of web design references
@@ -18,6 +18,9 @@ const HELP = `moodbook: your library of web design references
   moodbook collections [--json]          Collections and how many references each holds
   moodbook prefs                         Print "My preferences" (what the owner likes, in their words)
   moodbook describe <id>|--all-missing   (Re)write AI descriptions (needs the server running)
+  moodbook ai [auto|claude|codex|off] [--model M]
+                                         Show or choose who writes AI descriptions on this computer
+                                         (Claude Code or Codex; --model "" goes back to the default)
   moodbook sync                          Commit and sync with the other machine now
   moodbook path                          Print the library folder
 
@@ -127,6 +130,20 @@ async function main() {
         : [rest[0]];
       for (const id of ids) await api(`/api/items/${id}/describe`, { method: 'POST' });
       console.log(`Queued ${ids.length} for description.`);
+      return;
+    }
+    case 'ai': {
+      const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { model: { type: 'string' } } });
+      const choice = positionals[0];
+      if (choice && !DESCRIBE_CHOICES.includes(choice)) throw new Error(`Choose one of: ${DESCRIBE_CHOICES.join(', ')}`);
+      if (choice || values.model !== undefined) {
+        writeSettings({ ...(choice ? { describe: choice } : {}), ...(values.model !== undefined ? { describeModel: values.model.trim() } : {}) });
+      }
+      const s = describeSetup();
+      const installed = Object.entries(ENGINES).map(([k, e]) => `${e.label}: ${s.installed[k] ? 'installed' : 'not installed'}`).join(', ');
+      console.log(`Choice: ${s.choice}${s.fromEnv ? ' (from MOODBOOK_DESCRIBE)' : ''}`);
+      console.log(s.engine ? `Now using: ${ENGINES[s.engine].label} with ${s.model || 'its default model'}` : s.reason);
+      console.log(installed);
       return;
     }
     case 'sync': {

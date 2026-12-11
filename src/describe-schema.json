@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "description", "pageType", "palette", "typography", "layout", "mood", "tags", "suggestedCollection"],
+  "properties": {
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "pageType": { "type": "string" },
+    "palette": { "type": "string" },
+    "typography": { "type": "string" },
+    "layout": { "type": "string" },
+    "mood": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "suggestedCollection": { "type": "string" }
+  }
+}

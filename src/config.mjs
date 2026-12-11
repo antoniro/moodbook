@@ -21,15 +21,49 @@ export function commandExists(name) {
   return false;
 }
 
-// AI descriptions need the Claude Code command (`claude`). Without it, or with MOODBOOK_DESCRIBE=off,
-// Moodbook works the same, just without descriptions.
-export const DESCRIBE_MODEL = env('DESCRIBE_MODEL') || 'claude-sonnet-5-5';
-export const DESCRIBE_OFF_REASON = (env('DESCRIBE') || 'on') === 'off'
-  ? 'AI descriptions are turned off (MOODBOOK_DESCRIBE=off).'
-  : commandExists('claude') ? '' : 'AI descriptions are off: the `claude` command (Claude Code) is not installed.';
-export const DESCRIBE_ENABLED = !DESCRIBE_OFF_REASON;
+// ---- AI descriptions --------------------------------------------------------
+// Written by a coding agent you already have: Claude Code (`claude`) or Codex (`codex`).
+// The choice is per machine (settings.json in CONFIG_DIR, editable from the web app or `moodbook ai`);
+// MOODBOOK_DESCRIBE and MOODBOOK_DESCRIBE_MODEL override it. Without either agent, Moodbook works the same,
+// just without descriptions.
+
+export const ENGINES = {
+  claude: { label: 'Claude Code', command: 'claude', defaultModel: 'claude-sonnet-5-5' },
+  codex: { label: 'Codex', command: 'codex', defaultModel: '' }, // '' = the model set in your Codex config
+};
+export const DESCRIBE_CHOICES = ['auto', 'claude', 'codex', 'off'];
+const SETTINGS_FILE = path.join(CONFIG_DIR, 'settings.json');
+
+export function readSettings() {
+  try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch { return {}; }
+}
+
+export function writeSettings(patch) {
+  const next = { ...readSettings(), ...patch };
+  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2) + '\n');
+  return next;
+}
+
+/** Which agent writes descriptions right now: { choice, engine, model, reason, installed, fromEnv }. engine is null when off. */
+export function describeSetup({ settings = readSettings(), exists = commandExists } = {}) {
+  const fromEnv = Boolean(env('DESCRIBE'));
+  const raw = String(env('DESCRIBE') || settings.describe || 'auto').toLowerCase();
+  const choice = raw === 'on' ? 'auto' : DESCRIBE_CHOICES.includes(raw) ? raw : 'auto';
+  const installed = Object.fromEntries(Object.entries(ENGINES).map(([k, e]) => [k, exists(e.command)]));
+  let engine = null; let reason = '';
+  if (choice === 'off') reason = 'AI descriptions are turned off.';
+  else if (choice === 'auto') {
+    engine = installed.claude ? 'claude' : installed.codex ? 'codex' : null;
+    if (!engine) reason = 'AI descriptions are off: neither Claude Code (`claude`) nor Codex (`codex`) is installed.';
+  } else if (installed[choice]) engine = choice;
+  else reason = `AI descriptions are off: ${ENGINES[choice].label} (\`${ENGINES[choice].command}\`) is not installed.`;
+  const model = engine ? String(env('DESCRIBE_MODEL') || settings.describeModel || ENGINES[engine].defaultModel) : '';
+  return { choice, engine, model, reason, installed, fromEnv };
+}
+
 /** The `ai` field a new reference starts with. */
-export const newAi = () => ({ status: DESCRIBE_ENABLED ? 'pending' : 'off' });
+export const newAi = () => ({ status: describeSetup().engine ? 'pending' : 'off' });
 
 // Images are stored as WebP, at most this wide (tall full-page captures keep their height up to the WebP limit).
 export const MAX_WIDTH = 2400;

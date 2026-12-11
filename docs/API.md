@@ -1,6 +1,6 @@
 # Moodbook local API
 
-Server: `node bin/moodbook.mjs serve` → `http://127.0.0.1:4610` (env `MOODBOOK_PORT`, `MOODBOOK_DIR`; `MOODBOOK_DESCRIBE=off` disables AI descriptions).
+Server: `node bin/moodbook.mjs serve` → `http://127.0.0.1:4610` (env `MOODBOOK_PORT`, `MOODBOOK_DIR`; `MOODBOOK_DESCRIBE=auto|claude|codex|off` overrides the AI choice).
 The web app is the static files in `public/` (served at `/`; unknown non-API paths fall back to `public/index.html`). No build step, no npm dependencies.
 
 ## Item (a "reference")
@@ -21,7 +21,8 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
   "width": 1648, "height": 913,                    // stored image size
   "machine": "laptop",
   "ai": {                                          // written in the background after capture
-    "status": "pending|running|done|error",
+    "status": "pending|running|done|error|off",       // off: no AI was set up when it was saved
+    "engine": "claude|codex", "model": "claude-sonnet-5-5 or default",
     "title": "…", "description": "2-3 sentences", "pageType": "hero",
     "palette": "…", "typography": "…", "layout": "…", "mood": "…",
     "tags": ["…"], "suggestedCollection": "slug or ''", "error": "only when status=error"
@@ -36,7 +37,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/health` | `{ok, vault, host, sync}` |
+| GET | `/api/health` | `{ok, vault, host, sync, describe}`; `describe` is the agent writing descriptions now (`claude`, `codex` or `null`) |
 | GET | `/api/stats` | `{total, inbox, starred, collections:[{slug,name,description,count,createdAt}], tags:[{name,count}]}` |
 | GET | `/api/items?q=&collection=&tag=&sort=` | `{items:[…]}`. `collection` = slug, `inbox` or `starred`. `sort` = newest (default) \| oldest \| title \| relevance. `q`: every word must match; "quoted phrases" allowed. |
 | POST | `/api/items` | Body `{image: "data:image/png;base64,…", title?, sourceUrl?, pageTitle?, captureType?, collection? (slug or name; created if new), tags? (array or "a,b"), note?}` → 201 `{item}`. Max 80 MB. |
@@ -46,6 +47,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
 | POST | `/api/items/:id/describe` | Re-run the AI description (202) |
 | GET/POST | `/api/collections` | POST `{name, description?}` → 201 `{collection}` |
 | PATCH/DELETE | `/api/collections/:slug` | PATCH `{name?, description?}`. DELETE moves its references back to the Inbox. |
+| GET/PUT | `/api/settings` | AI choice for this machine. PUT `{describe?: auto|claude|codex|off, describeModel?}`. Both return `{describe, describeModel, engines: {claude, codex: {label, installed, defaultModel}}, active: {engine, model, reason, fromEnv}}` |
 | GET/PUT | `/api/preferences` | `{text}`: markdown, "My preferences" in the owner's words |
 | GET/POST | `/api/sync` | status / sync now: `{enabled, remote, lastSync, lastError}` |
 | GET | `/api/events` | Server-Sent Events: `item` `{id, action: added|updated|deleted}`, `collections`, `preferences`, `reload` (refetch everything) |
