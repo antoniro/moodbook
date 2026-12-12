@@ -14,7 +14,7 @@ Saves screenshots, images and videos to Moodbook, your local library of referenc
 
 | How | What gets saved | `captureType` |
 |---|---|---|
-| Popup → **Record area**, `Alt+Shift+R`, right-click → *Record area… (Moodbook)* | A silent WebM of a selected area, up to 15 seconds by default (3–60 s in options) | `record` |
+| Popup → **Record area**, `Alt+Shift+M`, right-click → *Record area… (Moodbook)* | A silent WebM of a selected area, up to 15 seconds by default (3–60 s in options) | `record` |
 | Popup → **Visible area**, `Alt+Shift+V`, right-click page → *Save visible area to Moodbook* | What is on screen | `visible` |
 | Popup → **Select area**, `Alt+Shift+S`, right-click page → *Select area…* | A box you drag (Esc cancels) | `region` |
 | Popup → **Pick element**, `Alt+Shift+E` | The element you click (↑ parent, ↓ back, Esc cancels). Taller than the screen → full-page method with a clip | `element` |

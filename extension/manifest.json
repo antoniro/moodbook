@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Moodbook",
   "short_name": "Moodbook",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Save screenshots of web designs you like to Moodbook, your local library of references.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -57,7 +57,7 @@
       "description": "Save the visible area"
     },
     "record-area": {
-      "suggested_key": { "default": "Alt+Shift+R" },
+      "suggested_key": { "default": "Alt+Shift+M" },
       "description": "Record motion in a selected area"
     },
     "capture-element": {

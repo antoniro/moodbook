@@ -75,7 +75,7 @@ async function init() {
   });
   server = normalizeServerUrl(s.serverUrl) || DEFAULT_SERVER;
   const recordSeconds = normalizeRecordSeconds(s.recordSeconds) ?? DEFAULT_RECORD_SECONDS;
-  $('record-meta').textContent = `Drag to start · up to ${recordSeconds}s · No audio · Alt+Shift+R`;
+  $('record-meta').textContent = `Drag to start · up to ${recordSeconds}s · No audio · Alt+Shift+M`;
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $('open-options').addEventListener('click', optionsLink.onClick);
   $('open-vault').addEventListener('click', () => openTab(server));
