@@ -11,8 +11,8 @@ import { enqueue, enqueuePending, setDescribeListener } from './describe.mjs';
 import * as sync from './sync.mjs';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const MAX_BODY = 80 * 1024 * 1024;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' };
+const MAX_BODY = 81 * 1024 * 1024; // 60 MiB encoded as base64, plus metadata
+const TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm', '.gif': 'image/gif', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2' };
 
 // ---- live updates (Server-Sent Events) so open tabs refresh when something is captured ----
 const listeners = new Set();
@@ -72,7 +72,7 @@ async function readBody(req) {
   const chunks = []; let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw Object.assign(new Error('Image is too large (80 MB max).'), { status: 413 });
+    if (size > MAX_BODY) throw Object.assign(new Error('Upload is too large (60 MiB per file).'), { status: 413 });
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -84,16 +84,32 @@ async function readJson(req) {
   try { return JSON.parse(buf.toString('utf8')); } catch { throw Object.assign(new Error('Body is not valid JSON.'), { status: 400 }); }
 }
 
-async function serveFile(res, file, { immutable = false } = {}) {
+async function serveFile(res, file, { immutable = false, req } = {}) {
   try {
     const stat = await fsp.stat(file);
     if (!stat.isFile()) throw new Error('not a file');
-    res.writeHead(200, {
+    let start = 0, end = stat.size - 1;
+    const range = req?.headers.range;
+    const headers = {};
+    if (req) headers['accept-ranges'] = 'bytes';
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match || (!match[1] && !match[2])) return send(res, 416, '', { 'content-range': `bytes */${stat.size}` });
+      start = match[1] ? Number(match[1]) : Math.max(0, stat.size - Number(match[2]));
+      if (match[1] && match[2]) end = Math.min(end, Number(match[2]));
+      if (start > end) return send(res, 416, '', { 'content-range': `bytes */${stat.size}` });
+      headers['content-range'] = `bytes ${start}-${end}/${stat.size}`;
+    }
+    res.writeHead(range ? 206 : 200, {
+      ...headers,
       'content-type': TYPES[path.extname(file)] || 'application/octet-stream',
-      'content-length': stat.size,
+      'content-length': end - start + 1,
       'cache-control': immutable ? 'private, max-age=86400' : 'no-cache',
     });
-    fs.createReadStream(file).pipe(res);
+    if (req?.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(file, range ? { start, end } : {});
+    res.on('close', () => stream.destroy());
+    stream.on('error', () => res.destroy()).pipe(res);
   } catch {
     send(res, 404, 'Not found');
   }
@@ -102,7 +118,7 @@ async function serveFile(res, file, { immutable = false } = {}) {
 /** Shape sent to the page: adds image URLs (with a version so edits bust the cache). */
 function present(item) {
   const v = encodeURIComponent(item.updatedAt);
-  return { ...item, imageUrl: `/images/${item.id}/full?v=${v}`, thumbUrl: `/images/${item.id}/thumb?v=${v}`, path: store.imagePath(item.id) };
+  return { ...item, motionUrl: item.motionFormat && `/images/${item.id}/original`, imageUrl: `/images/${item.id}/full?v=${v}`, thumbUrl: `/images/${item.id}/thumb?v=${v}`, path: item.motionFormat ? store.motionPath(item.id, item.motionFormat) : store.imagePath(item.id) };
 }
 
 // ---- add a reference (used by the page, the extension and the CLI) ---------
@@ -122,15 +138,15 @@ function aiSettings() {
 
 export async function addReference({ image, title = '', sourceUrl = '', pageTitle = '', captureType = 'upload', collection = null, tags = [], note = '' }) {
   const buf = Buffer.isBuffer(image) ? image : decodeDataUrl(image);
-  if (!buf) throw Object.assign(new Error('Send the image as a data: URL in "image".'), { status: 400 });
+  if (!buf) throw Object.assign(new Error('Send the image or video as a data: URL in "image".'), { status: 400 });
   const id = store.newId();
   try {
-    const { width, height } = await storeImage(id, buf);
+    const media = await storeImage(id, buf);
     const slug = collection ? await store.resolveCollection(collection, { create: true }) : null;
     const item = await store.saveItem({
       id, title: String(title).slice(0, 200), sourceUrl: String(sourceUrl).slice(0, 2000), pageTitle: String(pageTitle).slice(0, 300),
       captureType, collection: slug, tags: store.cleanTags(tags), note: String(note),
-      capturedAt: new Date().toISOString(), width, height, machine: os.hostname(), ai: newAi(),
+      capturedAt: new Date().toISOString(), ...media, machine: os.hostname(), ai: newAi(),
     });
     enqueue(id);
     changed('item', { id, action: 'added' });
@@ -253,11 +269,16 @@ async function route(req, res) {
   if (p === '/api/sync' && m === 'POST') { const s = await sync.syncNow(); return send(res, 200, s); }
 
   // images
-  mm = /^\/images\/([^/]+)\/(full|thumb)$/.exec(p);
-  if (mm && m === 'GET') {
+  mm = /^\/images\/([^/]+)\/(full|thumb|original)$/.exec(p);
+  if (mm && (m === 'GET' || m === 'HEAD')) {
     if (!store.isValidId(mm[1])) return send(res, 404, 'Not found');
+    if (mm[2] === 'original') {
+      const item = await store.getItem(mm[1]);
+      if (!item?.motionFormat) return send(res, 404, 'Not found');
+      return serveFile(res, store.motionPath(item.id, item.motionFormat), { immutable: true, req });
+    }
     const file = mm[2] === 'thumb' ? await ensureThumb(mm[1]).catch(() => null) : store.imagePath(mm[1]);
-    return file ? serveFile(res, file, { immutable: true }) : send(res, 404, 'Not found');
+    return file ? serveFile(res, file, { immutable: true, req }) : send(res, 404, 'Not found');
   }
 
   // the web app
@@ -287,15 +308,19 @@ export async function startServer() {
     });
   } catch { /* watching is a nicety */ }
 
-  const server = http.createServer((req, res) => {
+  const server = createServer();
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(PORT, HOST, resolve); });
+  console.log(`Moodbook running at http://${HOST}:${PORT}  (library: ${VAULT_DIR})`);
+  enqueuePending();
+  return server;
+}
+
+export function createServer() {
+  return http.createServer((req, res) => {
     route(req, res).catch((err) => {
       if (!err.status) console.error(err);
       if (!res.headersSent) send(res, err.status || 500, { error: err.status ? err.message : 'Something went wrong on the Moodbook server.' }, corsHeaders(req));
       else res.end();
     });
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(PORT, HOST, resolve); });
-  console.log(`Moodbook running at http://${HOST}:${PORT}  (library: ${VAULT_DIR})`);
-  enqueuePending();
-  return server;
 }

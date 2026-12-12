@@ -2,16 +2,16 @@
 import { h, icon, toast, openDialog } from './dom.mjs';
 import * as api from './api.mjs';
 import { hooks, currentTarget, collectionName } from './state.mjs';
-import { imageFiles, parseTags, plural } from './util.mjs';
+import { mediaFiles, parseTags, plural } from './util.mjs';
 import { collectionPicker } from './collections.mjs';
 
 let dialogApi = null; // set while the add dialog is open: { addFiles(files) }
 
 /** Saves image files as new references, one after the other, with a single progress toast. */
 export async function uploadFiles(files, fields = {}) {
-  const images = imageFiles(files);
+  const images = mediaFiles(files);
   if (!images.length) {
-    toast('Only images can be added (PNG, JPEG, WebP, GIF or AVIF).', { kind: 'error' });
+    toast('Choose an image, GIF, MP4 or WebM file.', { kind: 'error' });
     return [];
   }
   const where = collectionName(fields.collection || null);
@@ -21,6 +21,7 @@ export async function uploadFiles(files, fields = {}) {
   for (const [i, file] of images.entries()) {
     if (images.length > 1) progress.update(`Saving ${i + 1} of ${images.length}…`);
     try {
+      if (file.size > 60 * 1024 * 1024) throw new Error(`${file.name} exceeds 60 MiB.`);
       const image = await api.readAsDataUrl(file);
       added.push(await api.addItem({ captureType: 'upload', ...fields, image }));
     } catch (err) {
@@ -48,13 +49,13 @@ export function openAddDialog(initialFiles = []) {
   const target = currentTarget();
   let collection = target.slug;
 
-  const fileInput = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'visually-hidden', id: 'add-files', tabindex: '-1' });
-  const previews = h('ul', { class: 'add-previews', 'aria-label': 'Images to add' });
-  const chooseBtn = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => fileInput.click() }, 'Choose images');
+  const fileInput = h('input', { type: 'file', accept: 'image/*,video/mp4,video/webm', multiple: true, class: 'visually-hidden', id: 'add-files', tabindex: '-1' });
+  const previews = h('ul', { class: 'add-previews', 'aria-label': 'References to add' });
+  const chooseBtn = h('button', { type: 'button', class: 'btn btn-secondary', onclick: () => fileInput.click() }, 'Choose files');
   const zone = h('div', { class: 'add-zone' },
     icon('image', 'icon add-zone-icon'),
-    h('p', { class: 'add-zone-title' }, 'Paste, drop or choose images'),
-    h('p', { class: 'add-zone-sub' }, 'Ctrl+V pastes a screenshot. You can add several at once.'),
+    h('p', { class: 'add-zone-title' }, 'Paste, drop or choose images and videos'),
+    h('p', { class: 'add-zone-sub' }, 'Images, GIFs, MP4 and WebM up to 60 MiB each.'),
     chooseBtn);
   const title = h('input', { type: 'text', id: 'add-title', placeholder: 'e.g. Linear – pricing page', autocomplete: 'off' });
   const tags = h('input', { type: 'text', id: 'add-tags', placeholder: 'mono, serif, editorial', autocomplete: 'off' });
@@ -73,19 +74,23 @@ export function openAddDialog(initialFiles = []) {
       h('div', { class: 'field' }, h('label', { for: 'add-url' }, 'Source link'), url),
       h('div', { class: 'field span-2' }, h('label', { for: 'add-note' }, 'Note'), note)));
 
+  const urls = [];
+  const release = () => urls.splice(0).forEach((url) => URL.revokeObjectURL(url));
   const dlg = openDialog({
     title: 'Add reference',
     className: 'dialog-wide',
     body,
     actions: [h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => dlg.finish('cancel') }, 'Cancel'), submit],
-    onClose: () => { dialogApi = null; },
+    onClose: () => { release(); dialogApi = null; },
   });
 
   const render = () => {
+    release();
     previews.replaceChildren(...files.map((f, i) => {
       const src = URL.createObjectURL(f);
+      urls.push(src);
       return h('li', { class: 'add-preview' },
-        h('img', { src, alt: f.name || 'Pasted image', onload: () => URL.revokeObjectURL(src) }),
+        f.type.startsWith('video/') ? h('video', { src, muted: true, playsinline: true, 'aria-label': f.name }) : h('img', { src, alt: f.name || 'Pasted image' }),
         h('button', { type: 'button', class: 'add-preview-remove', 'aria-label': `Remove ${f.name || 'image'}`, onclick: () => { files.splice(i, 1); render(); } }, icon('close')));
     }));
     zone.classList.toggle('has-files', files.length > 0);
@@ -93,8 +98,8 @@ export function openAddDialog(initialFiles = []) {
     submit.textContent = files.length > 1 ? `Add ${files.length} references` : 'Add reference';
   };
   const addFiles = (list) => {
-    const imgs = imageFiles(list);
-    if (list.length && !imgs.length) toast('Only images can be added.', { kind: 'error' });
+    const imgs = mediaFiles(list);
+    if (list.length && !imgs.length) toast('Choose an image, GIF, MP4 or WebM file.', { kind: 'error' });
     files.push(...imgs);
     render();
   };
@@ -120,10 +125,10 @@ export function openAddDialog(initialFiles = []) {
 
 // ---- paste and drop anywhere ---------------------------------------------
 
-function clipboardImages(e) {
+function clipboardMedia(e) {
   const items = [...(e.clipboardData?.items || [])];
-  const files = items.filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean);
-  return files.length ? files : imageFiles(e.clipboardData?.files);
+  const files = items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+  return mediaFiles(files.length ? files : e.clipboardData?.files);
 }
 
 function otherDialogOpen() {
@@ -132,7 +137,7 @@ function otherDialogOpen() {
 
 export function installCapture() {
   document.addEventListener('paste', (e) => {
-    const files = clipboardImages(e);
+    const files = clipboardMedia(e);
     if (!files.length) return;
     e.preventDefault();
     if (dialogApi) return dialogApi.addFiles(files);

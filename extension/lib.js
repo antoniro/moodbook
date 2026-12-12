@@ -130,6 +130,36 @@ export function elementPlan(rect, viewport, scroll, doc) {
   return { method: 'fullpage', ...clamped };
 }
 
+// Limit the download even when a site omits Content-Length or serves an endless stream.
+export async function readMedia(res, video, limit = 60 * 1024 * 1024) {
+  if (!res.ok || !res.body || res.status === 206) throw new Error('Could not download the complete file.');
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  const tooLarge = async () => {
+    await reader.cancel();
+    throw new RangeError(errorMessage(413));
+  };
+  if (Number(res.headers.get('content-length')) > limit) return tooLarge();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) return tooLarge();
+    chunks.push(value);
+  }
+
+  // Some hosts return application/octet-stream or include extra MIME parameters.
+  const type = (res.headers.get('content-type') || '').split(';')[0].trim();
+  const blob = new Blob(chunks, { type });
+  const head = new Uint8Array(await blob.slice(0, 128).arrayBuffer());
+  const signature = String.fromCharCode(...head);
+  if (!video) return signature.startsWith('GIF8') ? blob.slice(0, size, 'image/gif') : blob;
+  if (/^ftyp(isom|iso[2-9]|mp4[12]|avc1|M4V |dash|MSNV)/.test(signature.slice(4))) return blob.slice(0, size, 'video/mp4');
+  if (signature.startsWith('\x1a\x45\xdf\xa3') && signature.includes('webm', 4)) return blob.slice(0, size, 'video/webm');
+  throw new Error('Choose a direct MP4 or WebM video file.');
+}
+
 // ---- talking to the vault --------------------------------------------------
 
 /** Body for POST /api/items. An empty collection means the Inbox, so it is left out. */
@@ -151,7 +181,7 @@ export function isRetryable(status) {
 export function errorMessage(status, serverMessage, server) {
   if (!status) return `Can't reach Moodbook at ${server}. Is the server running?`;
   if (status === 401 || status === 403) return 'Moodbook refused the token. Paste it again in the extension options.';
-  if (status === 413) return 'This image is too large for Moodbook (80 MB max).';
+  if (status === 413) return 'This file is too large for Moodbook (60 MiB max).';
   return serverMessage || `Moodbook answered with an error (${status}).`;
 }
 

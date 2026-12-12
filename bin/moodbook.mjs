@@ -10,7 +10,7 @@ import * as store from '../src/store.mjs';
 const HELP = `moodbook: your library of web design references
 
   moodbook serve                         Start the web app (http://127.0.0.1:4610)
-  moodbook add <image> [options]         Add a picture
+  moodbook add <file> [options]          Add an image, GIF, MP4 or WebM
       --title T  --url U  --collection C  --tags a,b  --note N  --source desktop|upload
   moodbook search [words] [options]      Find references (all words must match)
       --collection C  --tag T  --limit N  --json
@@ -47,11 +47,12 @@ function line(item, cols) {
   if (item.note) parts.push(`  note: ${item.note}`);
   if (item.ai?.description) parts.push(`  ai: ${item.ai.description}`);
   if (tags) parts.push(`  tags: ${tags}`);
+  if (item.motionFormat) parts.push(`  original: ${store.motionPath(item.id, item.motionFormat)}`);
   parts.push(`  image: ${store.imagePath(item.id)}  (${item.width}x${item.height})`);
   return parts.join('\n');
 }
 
-const forJson = (item) => ({ ...item, image: store.imagePath(item.id) });
+const forJson = (item) => ({ ...item, image: store.imagePath(item.id), original: item.motionFormat && store.motionPath(item.id, item.motionFormat) });
 
 async function main() {
   switch (cmd) {
@@ -65,9 +66,9 @@ async function main() {
         title: { type: 'string' }, url: { type: 'string' }, collection: { type: 'string' }, tags: { type: 'string' }, note: { type: 'string' }, source: { type: 'string' },
       } });
       const file = positionals[0];
-      if (!file || !fs.existsSync(file)) throw new Error('Give the path of an image to add.');
+      if (!file || !fs.existsSync(file)) throw new Error('Give the path of a file to add.');
       const buf = fs.readFileSync(file);
-      if (!buf.length) throw new Error('The image file is empty (was the screenshot cancelled?).');
+      if (!buf.length) throw new Error('The file is empty.');
       const meta = { title: values.title || '', sourceUrl: values.url || '', collection: values.collection || null, tags: values.tags || '', note: values.note || '', captureType: values.source || 'upload' };
       let item;
       if (await serverUp()) {
@@ -77,9 +78,9 @@ async function main() {
         store.ensureVault();
         const { storeImage } = await import('../src/images.mjs');
         const id = store.newId();
-        const { width, height } = await storeImage(id, buf);
+        const media = await storeImage(id, buf);
         const collection = meta.collection ? await store.resolveCollection(meta.collection, { create: true }) : null;
-        item = await store.saveItem({ ...meta, id, collection, tags: store.cleanTags(meta.tags), width, height, capturedAt: new Date().toISOString(), machine: os.hostname(), ai: newAi() });
+        item = await store.saveItem({ ...meta, id, collection, tags: store.cleanTags(meta.tags), ...media, capturedAt: new Date().toISOString(), machine: os.hostname(), ai: newAi() });
       }
       console.log(`Added ${item.id}${item.title ? ` (${item.title})` : ''}`);
       return;

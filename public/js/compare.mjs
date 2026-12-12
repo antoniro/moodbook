@@ -1,5 +1,5 @@
-// Compare: up to three references side by side, full images, each column scrolling on its own.
-import { h, icon } from './dom.mjs';
+// Compare: up to three references side by side, references, each column scrolling on its own.
+import { h, videoPlayer, icon } from './dom.mjs';
 import * as api from './api.mjs';
 import { state, hooks, collectionName } from './state.mjs';
 import { itemTitle, dotColor, plural } from './util.mjs';
@@ -37,8 +37,9 @@ export async function openCompare() {
         h('figcaption', { class: 'compare-cap' },
           h('a', { href: `#item/${item.id}`, class: 'compare-name', onclick: () => closeCompare() }, itemTitle(item)),
           h('span', { class: 'card-col' }, h('span', { class: 'dot', style: { '--dot': dotColor(item.collection) } }), collectionName(item.collection))),
-        h('div', { class: 'compare-scroll', tabindex: '0', 'aria-label': `${itemTitle(item)}, full image` },
-          h('img', { src: item.imageUrl, alt: itemTitle(item), width: item.width || undefined, height: item.height || undefined }))))));
+        h('div', { class: 'compare-scroll', tabindex: '0', 'aria-label': `${itemTitle(item)}, reference` },
+          item.motionUrl && item.motionFormat !== 'gif' ? videoPlayer(item, itemTitle(item)) :
+            h('img', { src: item.motionUrl || item.imageUrl, alt: itemTitle(item), width: item.width || undefined, height: item.height || undefined }))))));
   document.body.append(root);
   document.body.classList.add('compare-open');
   renderCompareBar();

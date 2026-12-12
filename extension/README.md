@@ -1,6 +1,6 @@
 # Moodbook browser extension
 
-Saves screenshots of web designs you like to Moodbook, your local library of references. Works in Chrome and Brave (Manifest V3, plain JavaScript, no build step).
+Saves screenshots, images and videos to Moodbook, your local library of references. Works in Chrome and Brave (Manifest V3, plain JavaScript, no build step).
 
 ## Install
 
@@ -18,7 +18,10 @@ Saves screenshots of web designs you like to Moodbook, your local library of ref
 | Popup → **Select area**, `Alt+Shift+S`, right-click page → *Select area…* | A box you drag (Esc cancels) | `region` |
 | Popup → **Pick element**, `Alt+Shift+E` | The element you click (↑ parent, ↓ back, Esc cancels). Taller than the screen → full-page method with a clip | `element` |
 | Popup → **Full page** | The whole page, cut at 16,000 CSS px tall (the toast says so) | `fullpage` |
-| Right-click an image → *Save image to Moodbook* | The original image file; if the download is refused, the image's box on screen | `image` |
+| Right-click an image → *Save image to Moodbook* | The original image, including animation for GIFs. For known still-image URLs the extension can also capture the image's box on screen if the download fails. | `image` |
+| Right-click a video → *Save video to Moodbook* | The original MP4 or WebM file, including audio | `video` |
+
+Downloads are limited to 60 MiB. Video saving needs a direct file URL. It cannot record the screen or save streaming players that use a temporary `blob:` URL. Screenshot shortcuts still capture a single frame.
 
 - The popup has a collection list (from `GET /api/stats`, Inbox by default, remembered), an optional note, and a status line with a link to the saved item.
 - Shortcuts and right-click menus use the last collection you picked in the popup, with no note. Change shortcuts at `chrome://extensions/shortcuts`.
@@ -37,11 +40,11 @@ Saves screenshots of web designs you like to Moodbook, your local library of ref
 | `unlimitedStorage` | The retry queue can hold large full-page screenshots while Moodbook is down. |
 | `alarms` | Retry waiting captures every minute (the background worker sleeps between events). |
 | `debugger` | **Full page** and tall elements only: attaches to the tab for a moment to ask Chrome for a screenshot beyond the visible area, then detaches (also on errors, with a 45 s timeout). Chrome shows a "started debugging this browser" bar while it runs. |
-| Host `<all_urls>` | 1) Talk to the Moodbook server at whatever address you set (127.0.0.1, localhost or a Tailscale name). 2) Download the original of a right-clicked image, which is often on another domain (a CDN). 3) Capture from keyboard shortcuts and menus reliably, including after the page navigated, and run the full-page capture. |
+| Host `<all_urls>` | 1) Talk to the Moodbook server at whatever address you set (127.0.0.1, localhost or a Tailscale name). 2) Download the original of a right-clicked image or video, which is often on another domain (a CDN). 3) Capture from keyboard shortcuts and menus reliably, including after the page navigated, and run the full-page capture. |
 
 ### Trade-offs
 
-- `<all_urls>` makes Chrome say the extension can "read and change all your data on all websites". The extension only touches a page when you start a capture, and only sends images to the Moodbook address you configured. The narrower option would be host access to the vault only plus `activeTab`: everything started from the popup, a shortcut or a menu would still work on the current tab, but right-click → *Save image* could no longer download images from other domains (it would always fall back to the on-screen box, at screen resolution), and a server on another address would need its own permission. If you prefer that, replace `"<all_urls>"` in `manifest.json` with `"http://127.0.0.1/*", "http://localhost/*"`.
+- `<all_urls>` makes Chrome say the extension can "read and change all your data on all websites". The extension only touches a page when you start a capture, and only sends captures to the Moodbook address you configured. The narrower option would be host access to the vault only plus `activeTab`: everything started from the popup, a shortcut or a menu would still work on the current tab, but right-click → *Save image* could no longer download images from other domains (known still-image URLs fall back to an on-screen capture, while GIFs and unknown formats show an error), and a server on another address would need its own permission. If you prefer that, replace `"<all_urls>"` in `manifest.json` with `"http://127.0.0.1/*", "http://localhost/*"`.
 - `debugger` is a powerful permission, used only by the full-page capture. Without it, full page would need scroll-and-stitch, which breaks on sticky headers and lazy-loaded content.
 - The token is stored unencrypted in the extension's local storage, like any extension setting. It only lets the holder add or change items in your local Moodbook library.
 

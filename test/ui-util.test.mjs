@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseRoute, routeHash, isListView, collectionParam, dotColor, DOT_COLORS, INBOX_COLOR, itemTitle,
-  hostOf, isWebUrl, plural, formatDate, captureTypeLabel, parseTags, toggleSelection, neighbours, imageFiles,
+  hostOf, isWebUrl, plural, formatDate, captureTypeLabel, parseTags, toggleSelection, neighbours, mediaFiles,
 } from '../public/js/util.mjs';
 
 test('parseRoute reads every hash the page uses', () => {
@@ -108,8 +108,8 @@ test('neighbours finds previous and next in the browsed list', () => {
   assert.deepEqual(neighbours(items, 'zz'), { index: -1, prev: null, next: null });
 });
 
-test('imageFiles keeps only images', () => {
-  const files = [{ type: 'image/png' }, { type: 'text/plain' }, { type: 'image/webp' }, null];
-  assert.equal(imageFiles(files).length, 2);
-  assert.deepEqual(imageFiles(undefined), []);
+test('mediaFiles keeps images, MP4 and WebM', () => {
+  const files = [{ type: 'image/png' }, { type: 'text/plain' }, { type: 'image/webp' }, { type: 'video/mp4' }, { type: 'video/webm' }, { type: 'video/quicktime' }, null];
+  assert.equal(mediaFiles(files).length, 4);
+  assert.deepEqual(mediaFiles(undefined), []);
 });

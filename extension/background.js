@@ -3,7 +3,7 @@
 import {
   DEFAULT_SERVER, normalizeServerUrl, itemUrl, blockedReason, cropToDevice, elementPlan, fullPageClip, clampClip,
   screenshotScale, buildPayload, isRetryable, errorMessage, QUEUE_INDEX_KEY, queueKey, newQueueId, queueAdd,
-  queueRemove, queueMarkFailed, queueDue, badgeText,
+  queueRemove, queueMarkFailed, queueDue, badgeText, readMedia,
 } from './lib.js';
 
 const RETRY_ALARM = 'moodbook-retry';
@@ -322,13 +322,17 @@ async function onPicked(msg, tab) {
   }
 }
 
-/** Right-click → "Save image": download the original file; if that is refused, capture its box on screen. */
-async function saveImage(srcUrl, tab) {
+/** Only still images can fall back to a screenshot if the download fails. */
+async function saveMedia(srcUrl, tab, video) {
   const opts = { collection: (await settings()).lastCollection, note: '' };
+  let still = /\.(?:jpe?g|png|webp|avif|bmp|svg|ico)$/i.test(srcUrl?.split(/[?#]/)[0]);
   try {
+    if (video && !/^https?:/i.test(srcUrl)) throw new Error('No direct video URL.');
     const res = await fetch(srcUrl, { credentials: 'include' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    let blob = await res.blob();
+    if (res.headers.get('content-type')?.startsWith('image/gif')) still = false;
+    let blob = await readMedia(res, video);
+    if (blob.type === 'image/gif') still = false;
+    if (video) return await finish(tab, 'video', await blobToDataUrl(blob), opts);
     if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(blob.type)) {
       // SVG, BMP, ICO...: redraw as PNG (createImageBitmap rejects formats it cannot decode, e.g. SVG).
       const bitmap = await createImageBitmap(blob);
@@ -338,8 +342,14 @@ async function saveImage(srcUrl, tab) {
       blob = await canvas.convertToBlob({ type: 'image/png' });
     }
     return await finish(tab, 'image', await blobToDataUrl(blob), opts);
-  } catch {
-    // Fall back to the on-screen box of the image.
+  } catch (err) {
+    if (video || err instanceof RangeError || !still) {
+      const error = err instanceof RangeError ? err.message : video
+        ? 'Could not save this video. Try a direct MP4 or WebM file.'
+        : 'Could not download the original. Drop the file into Moodbook or use Select area for a still.';
+      await toast(tab.id, error, 'error');
+      return { ok: false, error };
+    }
   }
   const reason = blockedReason(tab.url, 'image-box');
   if (reason) { await toast(tab.id, reason, 'error'); return { ok: false, error: reason }; }
@@ -361,6 +371,7 @@ async function saveImage(srcUrl, tab) {
 function createMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'tv-image', title: 'Save image to Moodbook', contexts: ['image'] });
+    chrome.contextMenus.create({ id: 'tv-video', title: 'Save video to Moodbook', contexts: ['video'] });
     chrome.contextMenus.create({ id: 'tv-visible', title: 'Save visible area to Moodbook', contexts: ['page', 'frame', 'selection', 'link'] });
     chrome.contextMenus.create({ id: 'tv-region', title: 'Select area… (Moodbook)', contexts: ['page', 'frame', 'selection', 'link'] });
   });
@@ -371,7 +382,7 @@ chrome.runtime.onStartup.addListener(() => { refreshQueueState().catch(() => {})
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
-  if (info.menuItemId === 'tv-image') saveImage(info.srcUrl, tab);
+  if (info.menuItemId === 'tv-image' || info.menuItemId === 'tv-video') saveMedia(info.srcUrl, tab, info.menuItemId === 'tv-video');
   else if (info.menuItemId === 'tv-visible') startCapture('visible', tab);
   else if (info.menuItemId === 'tv-region') startCapture('region', tab);
 });

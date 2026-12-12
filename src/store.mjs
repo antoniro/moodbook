@@ -1,6 +1,7 @@
 // The vault on disk:
 //   <VAULT_DIR>/items/<id>/item.json   one reference (metadata)
-//   <VAULT_DIR>/items/<id>/image.webp  the picture
+//   <VAULT_DIR>/items/<id>/image.webp  picture or still preview
+//   <VAULT_DIR>/items/<id>/original.*  original GIF, MP4 or WebM
 //   <VAULT_DIR>/items/<id>/thumb.webp  grid thumbnail (rebuilt when missing, not synced)
 //   <VAULT_DIR>/collections.json       collection names and descriptions
 //   <VAULT_DIR>/preferences.md         "My preferences": what you like, in your words
@@ -65,6 +66,7 @@ export function slugify(name) {
 
 export const itemDir = (id) => path.join(ITEMS_DIR, id);
 export const imagePath = (id) => path.join(ITEMS_DIR, id, 'image.webp');
+export const motionPath = (id, format) => path.join(itemDir(id), `original.${format}`);
 export const thumbPath = (id) => path.join(ITEMS_DIR, id, 'thumb.webp');
 
 // ---- items -------------------------------------------------------------
@@ -107,6 +109,7 @@ function normalize(item) {
     tags: Array.isArray(item.tags) ? item.tags : [],
     note: item.note || '',
     starred: Boolean(item.starred),
+    ...(['gif', 'mp4', 'webm'].includes(item.motionFormat) && { motionFormat: item.motionFormat }),
     width: item.width || 0,
     height: item.height || 0,
     machine: item.machine || '',
@@ -215,7 +218,7 @@ function haystack(item, colName) {
   try { host = item.sourceUrl ? new URL(item.sourceUrl).hostname.replace(/^www\./, '') : ''; } catch { /* not a URL */ }
   return {
     strong: [item.title, item.tags.join(' '), colName, item.note].join(' \n ').toLowerCase(),
-    weak: [item.pageTitle, host, item.ai?.description, (item.ai?.tags || []).join(' '), item.ai?.palette, item.ai?.typography, item.ai?.layout, item.ai?.mood, item.captureType].filter(Boolean).join(' \n ').toLowerCase(),
+    weak: [item.pageTitle, host, item.ai?.description, (item.ai?.tags || []).join(' '), item.ai?.palette, item.ai?.typography, item.ai?.layout, item.ai?.mood, item.captureType, item.motionFormat, item.motionFormat && 'motion', item.motionFormat && item.motionFormat !== 'gif' && 'video'].filter(Boolean).join(' \n ').toLowerCase(),
   };
 }
 

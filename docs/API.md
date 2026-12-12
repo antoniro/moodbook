@@ -11,7 +11,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
   "title": "Linear - pricing page",
   "sourceUrl": "https://linear.app/pricing",      // "" for desktop screenshots
   "pageTitle": "Pricing – Linear",
-  "captureType": "region",                         // visible | region | element | fullpage | image | desktop | upload
+  "captureType": "region",                         // visible | region | element | fullpage | image | video | desktop | upload
   "capturedAt": "2026-11-16T16:40:27.000Z",
   "updatedAt": "…",
   "collection": "dither-mono",                     // collection slug, or null = Inbox (not sorted yet)
@@ -33,6 +33,8 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
 }
 ```
 
+For GIF, MP4 and WebM references, `motionFormat` is `gif`, `mp4` or `webm`, `motionUrl` points to `/images/<id>/original`, and `path` points to the original file. The WebP URLs and dimensions describe the still preview. The CLI returns `original` alongside the preview path `image`.
+
 ## Endpoints (JSON)
 
 | Method | Path | Notes |
@@ -40,7 +42,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
 | GET | `/api/health` | `{ok, vault, host, sync, describe}`; `describe` is the agent writing descriptions now (`claude`, `codex` or `null`) |
 | GET | `/api/stats` | `{total, inbox, starred, collections:[{slug,name,description,count,createdAt}], tags:[{name,count}]}` |
 | GET | `/api/items?q=&collection=&tag=&sort=` | `{items:[…]}`. `collection` = slug, `inbox` or `starred`. `sort` = newest (default) \| oldest \| title \| relevance. `q`: every word must match; "quoted phrases" allowed. |
-| POST | `/api/items` | Body `{image: "data:image/png;base64,…", title?, sourceUrl?, pageTitle?, captureType?, collection? (slug or name; created if new), tags? (array or "a,b"), note?}` → 201 `{item}`. Max 80 MB. |
+| POST | `/api/items` | Body `{image: "data:image/png;base64,…", title?, sourceUrl?, pageTitle?, captureType?, collection? (slug or name; created if new), tags? (array or "a,b"), note?}` → 201 `{item}`. The same field accepts GIF, MP4 and WebM data URLs, including `data:video/mp4;base64,…`. Max 60 MiB decoded, 81 MiB request. |
 | GET | `/api/items/:id` | `{item}` |
 | PATCH | `/api/items/:id` | Any of `{title, collection (slug/name/null), tags, note, starred, sourceUrl}` → `{item}` |
 | DELETE | `/api/items/:id` | `{ok}` |
@@ -53,6 +55,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
 | GET | `/api/events` | Server-Sent Events: `item` `{id, action: added|updated|deleted}`, `collections`, `preferences`, `reload` (refetch everything) |
 | POST | `/api/extension/check` | Returns `{ok:true}` if the extension's token is right |
 | GET | `/images/:id/full`, `/images/:id/thumb` | WebP |
+| GET/HEAD | `/images/:id/original` | Original GIF, MP4 or WebM. Accepts a single byte range for seeking. |
 
 Errors: `{error: "plain-language message"}` with a 4xx/5xx status.
 
