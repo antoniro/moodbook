@@ -1,6 +1,9 @@
 // Pure helpers for the Moodbook extension: no chrome.* calls here, so they can be unit-tested with `node --test`.
 
 export const DEFAULT_SERVER = 'http://127.0.0.1:4610';
+export const DEFAULT_RECORD_SECONDS = 15;
+export const MIN_RECORD_SECONDS = 3;
+export const MAX_RECORD_SECONDS = 60;
 /** Full-page and tall-element captures stop at this many CSS pixels. */
 export const MAX_CAPTURE_HEIGHT = 16000;
 /** Keep the screenshot below this many device pixels on its longest side (the vault stores at most 16000 px tall). */
@@ -24,6 +27,15 @@ export function normalizeServerUrl(input) {
 
 export function itemUrl(server, id) {
   return `${server}/#item/${encodeURIComponent(id)}`;
+}
+
+/** Parses a whole-number recording length in seconds, or returns null when invalid. */
+export function normalizeRecordSeconds(input) {
+  if (input === '' || input === null || input === undefined) return DEFAULT_RECORD_SECONDS;
+  const text = String(input).trim();
+  if (!/^\d+$/.test(text)) return null;
+  const n = Number(text);
+  return n >= MIN_RECORD_SECONDS && n <= MAX_RECORD_SECONDS ? n : null;
 }
 
 // ---- pages we cannot capture --------------------------------------------

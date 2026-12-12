@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER, normalizeServerUrl, blockedReason } from './lib.js';
+import { DEFAULT_SERVER, DEFAULT_RECORD_SECONDS, normalizeServerUrl, normalizeRecordSeconds, blockedReason } from './lib.js';
 
 const $ = (id) => document.getElementById(id);
 const status = $('status');
@@ -70,9 +70,14 @@ async function capture(mode) {
 }
 
 async function init() {
-  const s = await chrome.storage.local.get({ serverUrl: DEFAULT_SERVER, token: '', lastCollection: '' });
+  const s = await chrome.storage.local.get({
+    serverUrl: DEFAULT_SERVER, token: '', lastCollection: '', recordSeconds: DEFAULT_RECORD_SECONDS,
+  });
   server = normalizeServerUrl(s.serverUrl) || DEFAULT_SERVER;
+  const recordSeconds = normalizeRecordSeconds(s.recordSeconds) ?? DEFAULT_RECORD_SECONDS;
+  $('record-meta').textContent = `Drag to start · up to ${recordSeconds}s · No audio · Alt+Shift+R`;
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  $('open-options').addEventListener('click', optionsLink.onClick);
   $('open-vault').addEventListener('click', () => openTab(server));
 
   for (const b of document.querySelectorAll('.mode')) {
