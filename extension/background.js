@@ -1,17 +1,24 @@
 // Moodbook service worker: takes the screenshots, crops them, sends them to the local vault,
 // and keeps anything that could not be sent in a retry queue.
 import {
-  DEFAULT_SERVER, normalizeServerUrl, itemUrl, blockedReason, cropToDevice, elementPlan, fullPageClip, clampClip,
-  screenshotScale, buildPayload, isRetryable, errorMessage, QUEUE_INDEX_KEY, queueKey, newQueueId, queueAdd,
-  queueRemove, queueMarkFailed, queueDue, badgeText, readMedia,
+  DEFAULT_SERVER, DEFAULT_RECORD_SECONDS, normalizeServerUrl, normalizeRecordSeconds, itemUrl, blockedReason,
+  cropToDevice, elementPlan, fullPageClip, clampClip, screenshotScale, buildPayload, isRetryable, errorMessage,
+  QUEUE_INDEX_KEY, queueKey, newQueueId, queueAdd, queueRemove, queueMarkFailed, queueDue, badgeText, readMedia,
 } from './lib.js';
 
 const RETRY_ALARM = 'moodbook-retry';
 
 // ---- settings ------------------------------------------------------------
 async function settings() {
-  const s = await chrome.storage.local.get({ serverUrl: DEFAULT_SERVER, token: '', lastCollection: '' });
-  return { server: normalizeServerUrl(s.serverUrl) || DEFAULT_SERVER, token: String(s.token || '').trim(), lastCollection: s.lastCollection || '' };
+  const s = await chrome.storage.local.get({
+    serverUrl: DEFAULT_SERVER, token: '', lastCollection: '', recordSeconds: DEFAULT_RECORD_SECONDS,
+  });
+  return {
+    server: normalizeServerUrl(s.serverUrl) || DEFAULT_SERVER,
+    token: String(s.token || '').trim(),
+    lastCollection: s.lastCollection || '',
+    recordSeconds: normalizeRecordSeconds(s.recordSeconds) ?? DEFAULT_RECORD_SECONDS,
+  };
 }
 
 // ---- vault requests --------------------------------------------------------
@@ -279,9 +286,10 @@ async function startCapture(mode, tab, { collection, note } = {}) {
     }
     if (mode === 'record' || mode === 'region' || mode === 'element') {
       const session = newQueueId();
-      await chrome.storage.session.set({ [`pick:${tab.id}`]: { session, mode, captureType: mode, ...opts } });
+      const recordSeconds = mode === 'record' ? (await settings()).recordSeconds : 0;
+      await chrome.storage.session.set({ [`pick:${tab.id}`]: { session, mode, captureType: mode, recordSeconds, ...opts } });
       await injectPicker(tab.id);
-      await callPicker(tab.id, mode === 'element' ? 'pickElement' : 'selectArea', session, mode === 'record');
+      await callPicker(tab.id, mode === 'element' ? 'pickElement' : 'selectArea', session, recordSeconds);
       return { ok: true, started: true };
     }
     return { ok: false, error: `Unknown capture mode "${mode}".` };
@@ -438,7 +446,7 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'record-area' || !port.sender.tab || port.sender.frameId !== 0) return;
   const tab = port.sender.tab;
   let cancelled = false;
-  let timeout;
+  let timeout, keepAlive;
   const cancel = () => {
     cancelled = true;
     if (recording === port) chrome.offscreen.closeDocument().catch(() => {});
@@ -467,6 +475,7 @@ chrome.runtime.onConnect.addListener((port) => {
       if (pending?.mode !== 'record' || pending.session !== msg.session) throw new Error('Select the area again.');
       await chrome.storage.session.remove(key);
       if (!(await chrome.tabs.get(tab.id)).active) return;
+      const seconds = normalizeRecordSeconds(pending.recordSeconds) ?? (await settings()).recordSeconds;
       if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
       if (cancelled) return;
       await chrome.offscreen.createDocument({
@@ -475,10 +484,15 @@ chrome.runtime.onConnect.addListener((port) => {
       if (cancelled) return;
       const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
       if (cancelled) return;
+      // Keep the MV3 service worker alive while recording longer than Chrome's 30s idle limit.
+      keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(() => {}), 20000);
       // A stalled capture must not hold the tab stream or block future recordings.
-      timeout = setTimeout(() => chrome.offscreen.closeDocument().catch(() => {}), 25000);
-      const result = await chrome.runtime.sendMessage({ type: 'record-tab', streamId, rect: msg.rect, viewport: msg.viewport, dpr: msg.dpr }).catch(() => null);
+      timeout = setTimeout(() => chrome.offscreen.closeDocument().catch(() => {}), (seconds + 10) * 1000);
+      const result = await chrome.runtime.sendMessage({
+        type: 'record-tab', streamId, rect: msg.rect, viewport: msg.viewport, dpr: msg.dpr, seconds,
+      }).catch(() => null);
       clearTimeout(timeout);
+      clearInterval(keepAlive);
       if (result?.error) throw new Error(result.error);
       if (!result?.image) throw new Error('Recording stopped before a clip was ready.');
       if (!cancelled) {
@@ -490,6 +504,7 @@ chrome.runtime.onConnect.addListener((port) => {
     } finally {
       chrome.tabs.onActivated.removeListener(switched);
       clearTimeout(timeout);
+      clearInterval(keepAlive);
       await chrome.offscreen.closeDocument().catch(() => {});
       recording = null;
       port.disconnect();

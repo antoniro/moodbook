@@ -14,7 +14,7 @@ Saves screenshots, images and videos to Moodbook, your local library of referenc
 
 | How | What gets saved | `captureType` |
 |---|---|---|
-| Popup → **Record area**, `Alt+Shift+R`, right-click → *Record area… (Moodbook)* | A silent WebM of a selected area, up to 15 seconds | `record` |
+| Popup → **Record area**, `Alt+Shift+R`, right-click → *Record area… (Moodbook)* | A silent WebM of a selected area, up to 15 seconds by default (3–60 s in options) | `record` |
 | Popup → **Visible area**, `Alt+Shift+V`, right-click page → *Save visible area to Moodbook* | What is on screen | `visible` |
 | Popup → **Select area**, `Alt+Shift+S`, right-click page → *Select area…* | A box you drag (Esc cancels) | `region` |
 | Popup → **Pick element**, `Alt+Shift+E` | The element you click (↑ parent, ↓ back, Esc cancels). Taller than the screen → full-page method with a clip | `element` |
@@ -24,7 +24,7 @@ Saves screenshots, images and videos to Moodbook, your local library of referenc
 
 Downloads are limited to 60 MiB. Video saving needs a direct file URL. If the player hides the video URL, choose **Record area**. Screenshot shortcuts still capture a single frame.
 
-Drag a rectangle over the animation and release to start. Keep the tab visible. The frame stays in place while you scroll or interact. **Enter** saves early, **Esc** cancels and the clip saves automatically after 15 seconds. Switching tabs, navigating to another document or resizing cancels it. Recordings use up to 30 frames per second and 1920 pixels on the longer side. Protected video may appear black.
+Drag a rectangle over the animation and release to start. Keep the tab visible. The frame stays in place while you scroll or interact. **Enter** saves early, **Esc** cancels and the clip saves automatically at the max length (15 seconds by default; change it from 3 to 60 seconds in extension options). Switching tabs, navigating to another document or resizing cancels it. Recordings use up to 30 frames per second and 1920 pixels on the longer side. Protected video may appear black.
 
 - The popup has a collection list (from `GET /api/stats`, Inbox by default, remembered), an optional note, and a status line with a link to the saved item.
 - Shortcuts and right-click menus use the last collection you picked in the popup, with no note. Change shortcuts at `chrome://extensions/shortcuts`.

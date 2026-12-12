@@ -1,6 +1,5 @@
-import { recordingCrop } from './lib.js';
+import { DEFAULT_RECORD_SECONDS, normalizeRecordSeconds, recordingCrop } from './lib.js';
 
-const SECONDS = 15;
 let recorder;
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -16,7 +15,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return false;
 });
 
-async function record({ streamId, viewport, rect, dpr }) {
+async function record({ streamId, viewport, rect, dpr, seconds }) {
+  const duration = normalizeRecordSeconds(seconds) ?? DEFAULT_RECORD_SECONDS;
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
     video: { mandatory: {
@@ -57,8 +57,8 @@ async function record({ streamId, viewport, rect, dpr }) {
       stream.getVideoTracks()[0].onended = () => reject(new Error('Tab capture ended. Try recording again.'));
       recorder.start();
       drawTimer = setInterval(draw, 1000 / 30);
-      stopTimer = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, SECONDS * 1000);
-      chrome.runtime.sendMessage({ type: 'recording-started', seconds: SECONDS });
+      stopTimer = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, duration * 1000);
+      chrome.runtime.sendMessage({ type: 'recording-started', seconds: duration });
     });
     const clip = new Blob(chunks, { type: 'video/webm' });
     if (!clip.size) throw new Error('Empty recording. Try a longer clip.');

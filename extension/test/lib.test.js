@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalizeServerUrl, itemUrl, blockedReason, cropToDevice, rectFromPoints, clampClip, fullPageClip, screenshotScale,
-  elementPlan, buildPayload, isRetryable, errorMessage, queueAdd, queueRemove, queueMarkFailed, queueDue, badgeText,
-  MAX_CAPTURE_HEIGHT, readMedia, recordingCrop,
+  normalizeServerUrl, normalizeRecordSeconds, itemUrl, blockedReason, cropToDevice, rectFromPoints, clampClip,
+  fullPageClip, screenshotScale, elementPlan, buildPayload, isRetryable, errorMessage, queueAdd, queueRemove,
+  queueMarkFailed, queueDue, badgeText, MAX_CAPTURE_HEIGHT, readMedia, recordingCrop,
 } from '../lib.js';
 
 test('server address is cleaned up', () => {
@@ -12,6 +12,15 @@ test('server address is cleaned up', () => {
   assert.equal(normalizeServerUrl(' https://box.tail1.ts.net/ '), 'https://box.tail1.ts.net');
   assert.equal(normalizeServerUrl('ftp://x'), null);
   assert.equal(itemUrl('http://127.0.0.1:4610', '20261116-114027-2d97'), 'http://127.0.0.1:4610/#item/20261116-114027-2d97');
+});
+
+test('recording length is validated and defaults to 15 seconds', () => {
+  assert.equal(normalizeRecordSeconds(''), 15);
+  assert.equal(normalizeRecordSeconds(undefined), 15);
+  assert.equal(normalizeRecordSeconds('3'), 3);
+  assert.equal(normalizeRecordSeconds(60), 60);
+  assert.equal(normalizeRecordSeconds(' 30 '), 30);
+  for (const bad of ['0', '2', '61', '12.5', '-5', 'abc']) assert.equal(normalizeRecordSeconds(bad), null, bad);
 });
 
 test('pages that cannot be captured get a reason', () => {

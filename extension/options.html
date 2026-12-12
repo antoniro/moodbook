@@ -30,6 +30,11 @@
     <p class="muted">The token is in the file <code>~/.config/moodbook/extension-token</code> on the computer that runs the Moodbook server
       (the server creates it the first time it starts). Show it with <code>cat ~/.config/moodbook/extension-token</code>, copy it and paste it above.</p>
   </div>
+  <div class="field">
+    <label for="record-seconds">Max recording length (seconds)</label>
+    <input id="record-seconds" type="number" min="3" max="60" step="1" placeholder="15">
+    <p class="muted">Between 3 and 60 seconds (default 15). Press <b>Enter</b> to save early. Longer clips take longer to describe and use more AI quota.</p>
+  </div>
   <div class="row">
     <button class="btn primary" id="save">Save</button>
     <button class="btn" id="test">Test connection</button>
@@ -41,7 +46,7 @@
     <li>Start the Moodbook server on this computer (it listens on <code>http://127.0.0.1:4610</code> by default).</li>
     <li>Click the Moodbook button in the toolbar and choose <b>Visible area</b>, <b>Select area</b>, <b>Pick element</b> or <b>Full page</b>.
       Pick a collection and add a note if you like.</li>
-    <li>To record motion, choose <b>Record area</b> or press <b>Alt+Shift+R</b>. Drag a box and release to record up to 15 seconds without sound. <b>Enter</b> saves early and <b>Esc</b> cancels. Keep the tab visible and its size unchanged.</li>
+    <li>To record motion, choose <b>Record area</b> or press <b>Alt+Shift+R</b>. Drag a box and release to record without sound (up to the max length set above). <b>Enter</b> saves early and <b>Esc</b> cancels. Keep the tab visible and its size unchanged.</li>
     <li>Right-click a direct MP4 or WebM video and choose <b>Save video to Moodbook</b> to keep the original with audio. For GIFs use <b>Save image to Moodbook</b>.</li>
     <li>Right-click a picture and choose <b>Save image to Moodbook</b>, or right-click the page for <b>Save visible area</b> and <b>Select area…</b>.</li>
     <li>Shortcuts: <b>Alt+Shift+S</b> select area, <b>Alt+Shift+V</b> visible area, <b>Alt+Shift+E</b> pick element. They save into the

@@ -55,7 +55,8 @@
   `;
 
   // ---- select area -------------------------------------------------------
-  async function selectArea(session, record = false) {
+  async function selectArea(session, recordSeconds = 0) {
+    const record = Number(recordSeconds) > 0;
     stop();
     await hideToast();
     const { el, root } = host('moodbook-select');
@@ -65,7 +66,7 @@
       .shade { position: fixed; inset: 0; background: rgba(15,16,17,.55); }
       .box { position: fixed; display: none; outline: 1px solid ${ACCENT}; box-shadow: 0 0 0 100vmax rgba(15,16,17,.55); }
     </style><div class="shade"></div><div class="box"></div><div class="label" style="display:none"></div>
-    <div class="hint">${record ? 'Drag to record 15s · Enter saves early' : 'Drag to select an area'} · <b>Esc</b> to cancel</div>`;
+    <div class="hint">${record ? `Drag to record up to ${recordSeconds}s · Enter saves early` : 'Drag to select an area'} · <b>Esc</b> to cancel</div>`;
     const shade = root.querySelector('.shade');
     const box = root.querySelector('.box');
     const label = root.querySelector('.label');
