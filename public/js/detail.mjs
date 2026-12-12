@@ -1,5 +1,5 @@
 // Detail view (#item/<id>): the full image on the left, everything about the reference on the right.
-import { h, icon, toast, confirmAction, copyText } from './dom.mjs';
+import { h, videoPlayer, icon, toast, confirmAction, copyText } from './dom.mjs';
 import * as api from './api.mjs';
 import { state, hooks, collectionName, collectionBySlug } from './state.mjs';
 import { itemTitle, hostOf, isWebUrl, formatDate, captureTypeLabel, parseTags, neighbours, dotColor } from './util.mjs';
@@ -86,7 +86,7 @@ function build() {
 function updateZoomable() {
   if (!view) return;
   const { img, scroller } = view;
-  const zoomable = img.naturalWidth > scroller.clientWidth - 48;
+  const zoomable = img.isConnected && img.naturalWidth > scroller.clientWidth - 48;
   view.stage.classList.toggle('zoomable', zoomable);
   view.zoomBtn.hidden = !zoomable;
 }
@@ -118,17 +118,22 @@ function show(item, { soft = false } = {}) {
   view.root.setAttribute('aria-label', itemTitle(item));
 
   const { img } = view;
-  if (img.getAttribute('src') !== item.imageUrl) {
-    if (!sameItem) {
-      view.stage.classList.remove('zoomed');
-      view.zoomBtn.replaceChildren(icon('zoomIn'), h('span', {}, 'Actual size'));
-      view.scroller.scrollTo(0, 0);
+  if (!sameItem) {
+    view.stage.classList.remove('zoomed', 'zoomable');
+    view.zoomBtn.hidden = true;
+    view.zoomBtn.replaceChildren(icon('zoomIn'), h('span', {}, 'Actual size'));
+    view.scroller.scrollTo(0, 0);
+    if (item.motionUrl && item.motionFormat !== 'gif') {
+      img.removeAttribute('src');
+      view.scroller.replaceChildren(videoPlayer(item, itemTitle(item)));
+    } else {
+      view.scroller.replaceChildren(img);
+      img.src = item.motionUrl || item.imageUrl;
+      img.width = item.width || 0;
+      img.height = item.height || 0;
     }
-    img.src = item.imageUrl;
   }
   img.alt = itemTitle(item);
-  img.width = item.width || 0;
-  img.height = item.height || 0;
 
   const { index, prev, next } = neighbours(state.items, item.id);
   view.counter.textContent = index >= 0 ? `${index + 1} of ${state.items.length}` : '';
@@ -235,9 +240,9 @@ function panelContent(item) {
     view.ai,
     h('div', { class: 'panel-actions' },
       h('button', { class: 'btn btn-secondary', type: 'button', onclick: async () => {
-        toast(await copyText(item.path) ? 'Image path copied' : 'Couldn’t copy. The path is ' + item.path, { kind: 'success' });
-      } }, icon('copy'), 'Copy image path'),
-      h('a', { class: 'btn btn-secondary', href: item.imageUrl, target: '_blank', rel: 'noopener' }, icon('external'), 'Open image'),
+        toast(await copyText(item.path) ? 'File path copied' : 'Couldn’t copy. The path is ' + item.path, { kind: 'success' });
+      } }, icon('copy'), 'Copy file path'),
+      h('a', { class: 'btn btn-secondary', href: item.motionUrl || item.imageUrl, target: '_blank', rel: 'noopener' }, icon('external'), item.motionUrl ? 'Open original' : 'Open image'),
       h('button', { class: 'btn btn-danger-ghost push-right', type: 'button', onclick: () => removeItem(item) }, icon('trash'), 'Delete')),
   ];
 }
@@ -311,14 +316,14 @@ function aiSection(item) {
     h('div', { class: 'section-head' },
       h('h3', { class: 'section-title ai-title' }, icon('sparkle'), 'AI description'),
       redo),
-    h('p', { class: 'ai-note' }, 'Written by AI, kept apart from your own tags and notes.'),
+    h('p', { class: 'ai-note' }, item.motionFormat ? 'AI reviews frames in order, without audio. Longer clips take multiple calls.' : 'Written by AI, kept apart from your own tags and notes.'),
     body);
 }
 
 async function removeItem(item) {
   const ok = await confirmAction({
     title: 'Delete this reference?',
-    message: `“${itemTitle(item)}” and its image are removed from Moodbook. This can’t be undone.`,
+    message: `“${itemTitle(item)}” and its files are removed from Moodbook. This can’t be undone.`,
     confirmLabel: 'Delete',
     danger: true,
   });

@@ -174,7 +174,7 @@ function renderSidebar() {
       s.collections.map((c) => link({ view: 'collection', slug: c.slug }, c.name, c.count)),
       h('button', { class: 'side-item side-new', type: 'button', onclick: () => newCollectionDialog({ go: true }) }, icon('plus'), h('span', {}, 'New collection'))),
     h('footer', { class: 'side-foot' },
-      h('p', {}, 'Paste or drop a screenshot anywhere to add it.'),
+      h('p', {}, 'Paste or drop an image or video anywhere to add it.'),
       h('p', {}, `${plural(s.total, 'reference')} · ${plural(s.collections.length, 'collection')}`)));
 }
 
@@ -253,12 +253,55 @@ function updateHeader() {
   document.title = `${name} · Moodbook`;
 }
 
+// Only load motion originals for visible cards. Release decoders offscreen.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const previewsAllowed = () => !reducedMotion.matches && !document.hidden && !isDetailOpen() && !isCompareOpen();
+function setPreview(el, play) {
+  if (el.tagName === 'IMG') {
+    const url = play ? el.dataset.motion : el.dataset.still;
+    if (el.getAttribute('src') !== url) el.src = url;
+  } else if (play) {
+    if (!el.hasAttribute('src')) el.src = el.dataset.motion;
+    el.play().catch(() => {}); // Autoplay can be disabled by the browser.
+  } else if (el.hasAttribute('src')) {
+    el.removeAttribute('src');
+    el.load();
+  }
+}
+
+const previews = new IntersectionObserver((entries) => {
+  for (const entry of entries) setPreview(entry.target, entry.isIntersecting && entry.target.isConnected && previewsAllowed());
+});
+function observePreviews() {
+  previews.disconnect();
+  const allowed = previewsAllowed();
+  shell?.grid.querySelectorAll('[data-motion]').forEach((el) => {
+    if (allowed) previews.observe(el);
+    else setPreview(el, false);
+  });
+}
+reducedMotion.addEventListener('change', observePreviews);
+document.addEventListener('visibilitychange', observePreviews);
+new MutationObserver(observePreviews).observe(document.body, { attributeFilter: ['class'] });
+
+function thumbnail(item, title) {
+  if (!item.motionUrl || item.motionFormat === 'gif') {
+    return h('img', { src: item.thumbUrl, alt: title, loading: 'lazy', decoding: 'async',
+      dataset: item.motionUrl ? { motion: item.motionUrl, still: item.thumbUrl } : undefined });
+  }
+  const video = h('video', { poster: item.thumbUrl, loop: true, playsinline: true, preload: 'none',
+    'aria-label': title, dataset: { motion: item.motionUrl } });
+  video.muted = true;
+  return video;
+}
+
 function renderGrid() {
   if (!shell) return;
   const { grid } = shell;
   const inboxMode = shell.route.view === 'inbox';
   shell.results.textContent = state.q ? `${plural(state.items.length, 'result')} · ` : '';
   if (!state.items.length) {
+    previews.disconnect();
     grid.replaceChildren(emptyState());
     grid.classList.add('is-empty');
     shell.cards.clear();
@@ -278,6 +321,7 @@ function renderGrid() {
   });
   shell.cards = next;
   grid.replaceChildren(...nodes);
+  observePreviews();
 }
 
 function syncCheck(el, id) {
@@ -306,7 +350,8 @@ function card(item, inboxMode) {
   return h('article', { class: 'card', dataset: { id: item.id } },
     h('div', { class: 'card-media' },
       h('a', { class: 'card-thumb', href, tabindex: '-1' },
-        h('img', { src: item.thumbUrl, alt: title, loading: 'lazy', decoding: 'async' })),
+        thumbnail(item, title),
+        item.motionFormat && h('span', { class: 'card-format' }, item.motionFormat.toUpperCase())),
       h('label', { class: 'card-check', title: 'Select to compare' }, check, h('span', { class: 'check-box', 'aria-hidden': 'true' }, icon('check'))),
       item.starred ? h('span', { class: 'card-star', title: 'Starred' }, icon('star')) : null,
       host ? h('a', { class: 'card-src', href: item.sourceUrl, target: '_blank', rel: 'noopener noreferrer', title: `Open ${host}`, 'aria-label': `Open ${host} in a new tab` }, h('span', {}, host), icon('external')) : null),
@@ -344,19 +389,20 @@ function emptyState() {
       h('p', { class: 'empty-line' }, 'Add the first design you like. Any of these works:'),
       h('ul', { class: 'ways' },
         h('li', {}, h('kbd', { class: 'kbd' }, 'Ctrl'), h('kbd', { class: 'kbd' }, 'V'), h('span', {}, 'Paste a screenshot right here')),
-        h('li', {}, icon('image'), h('span', {}, 'Drag image files onto this window')),
+        h('li', {}, icon('image'), h('span', {}, 'Drag images or videos onto this window')),
         h('li', {}, icon('external'), h('span', {}, 'Click the Moodbook extension on any page'))),
       h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAddDialog() }, icon('plus'), 'Add reference'));
   }
   if (r.view === 'inbox') return box('Inbox is clear', 'New captures wait here until you sort them into a collection.');
   if (r.view === 'starred') return box('Nothing starred yet', 'Open a reference and star the ones you keep coming back to.');
-  if (r.view === 'collection') return box(`Nothing in ${collectionName(r.slug)} yet`, 'Paste or drop images while this collection is open, or move references here from the Inbox.');
-  return box('Nothing here yet', 'Paste or drop a screenshot to add it.');
+  if (r.view === 'collection') return box(`Nothing in ${collectionName(r.slug)} yet`, 'Paste or drop images or videos while this collection is open, or move references here from the Inbox.');
+  return box('Nothing here yet', 'Paste or drop an image or video to add it.');
 }
 
 // ---- preferences -----------------------------------------------------------
 
 async function showPrefs() {
+  previews.disconnect();
   shell = null;
   const textarea = h('textarea', { class: 'prefs-editor', id: 'prefs-text', spellcheck: 'true', 'aria-label': 'My preferences (Markdown)' });
   const status = h('span', { class: 'field-status', 'aria-live': 'polite' });
@@ -392,7 +438,7 @@ function aiSettingsSection() {
   const section = h('section', { class: 'ai-settings', 'aria-labelledby': 'ai-settings-title' },
     h('h2', { class: 'section-title', id: 'ai-settings-title' }, 'AI descriptions'),
     h('p', { class: 'muted small ai-settings-intro' },
-      'After each save, an AI writes a short description and tags so you can search by words. It uses a coding agent already on this computer, and the image goes to that agent’s company (Anthropic for Claude Code, OpenAI for Codex).'),
+      'After each save, an AI writes a short description and tags so you can search by words. It uses a coding agent already on this computer, and the image or every frame of a motion reference goes to that agent’s company (Anthropic for Claude Code, OpenAI for Codex). Long clips can take multiple AI calls.'),
     h('div', { class: 'ai-settings-row' },
       h('div', { class: 'field' }, h('label', { for: 'ai-engine' }, 'Written by'), select),
       h('div', { class: 'field' }, h('label', { for: 'ai-model' }, 'Model (optional)'), model),
@@ -485,7 +531,7 @@ function onKeydown(e) {
     if (e.key === 'Escape') {
       e.preventDefault();
       if (typing) e.target.blur(); else hooks.closeDetail();
-    } else if (!typing && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    } else if (!typing && e.target.tagName !== 'VIDEO' && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       stepDetail(e.key === 'ArrowLeft' ? -1 : 1);
     }

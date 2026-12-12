@@ -77,6 +77,7 @@ const CAPTURE_TYPES = {
   region: 'Selected area',
   element: 'Page element',
   fullpage: 'Full page',
+  video: 'Video from a page',
   image: 'Image from a page',
   desktop: 'Desktop screenshot',
   upload: 'Added by hand',
@@ -112,7 +113,7 @@ export function debounce(fn, ms) {
   return wrapped;
 }
 
-/** Image files from a DataTransfer-like file list (drop or paste). */
-export function imageFiles(files) {
-  return [...(files || [])].filter((f) => f && /^image\//.test(f.type));
+/** Images and videos from a DataTransfer-like file list (drop or paste). */
+export function mediaFiles(files) {
+  return [...(files || [])].filter((f) => f && /^(image\/|video\/(mp4|webm)$)/.test(f.type));
 }

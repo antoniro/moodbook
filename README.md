@@ -1,6 +1,6 @@
 # Moodbook
 
-**Taste, collected.** A library of web designs you like, kept on your own computer. Save screenshots while you browse, sort them into collections, write down what caught your eye, and let coding agents (Claude Code, Codex) use them as a mood board when they design for you.
+**Taste, collected.** A library of web designs you like, kept on your own computer. Save screenshots, GIFs and videos while you browse, sort them into collections, write down what caught your eye, and let coding agents (Claude Code, Codex) use them as a mood board when they design for you.
 
 ![Moodbook showing eight saved designs sorted into collections](docs/screenshot.png)
 
@@ -10,18 +10,19 @@ The idea comes from the "taste vault" in Chase AI's video [The NEW Fable 5.2 Des
 
 | Part | What it does |
 |---|---|
-| **Web app** (http://127.0.0.1:4610) | Browse, search and sort your references into collections. Add notes and tags, compare up to three side by side, and paste or drop in images. |
-| **Browser extension** (Chrome, Brave, other Chromium browsers) | Save the visible area, a selected area, one element, the full page, or a right-clicked image. The page's address is kept with it. |
+| **Web app** (http://127.0.0.1:4610) | Browse, search and sort your references into collections. Add notes and tags, compare up to three side by side, and paste or drop in images, GIFs and videos. |
+| **Browser extension** (Chrome, Brave, other Chromium browsers) | Save the visible area, a selected area, one element, the full page, or a right-clicked image or video. The page's address is kept with it. |
 | **`moodbook` command** | `moodbook search dark pricing`, `moodbook add shot.png`, `moodbook prefs`… for you and for agents. |
 | **Agent skill** | Tells Claude Code and Codex to read your preferences and look at matching references before they design anything. |
 | **AI descriptions** (optional) | If [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex) is installed, each new reference gets a short description of its layout, type, colours and mood, so you can search by words. |
 
-Everything is plain files in `~/Moodbook`: one folder per reference with a WebP image and a small JSON file. The library keeps its own git history and can sync between your computers.
+Everything is plain files in `~/Moodbook`: one folder per reference with a WebP preview, a small JSON file and, for motion references, the original file. The library keeps its own git history and can sync between your computers.
 
 ## Requirements
 
 - **Linux.** The setup script uses systemd and a desktop launcher entry. The app itself is plain Node.js and may run elsewhere with `npm start`, but only Linux has been tested so far.
 - **Node.js 22 or newer**, **ImageMagick 7** (the `magick` command) and **git**.
+- **FFmpeg** (the `ffmpeg` command) for video imports, AI descriptions of motion and the motion tests.
 - Optional: **Claude Code** (`claude`) or **Codex** (`codex`) for AI descriptions. Without either, Moodbook works the same, minus the descriptions.
 
 No npm packages to install: Moodbook has no dependencies.
@@ -54,11 +55,19 @@ Then add the browser extension:
 - **In the web app:** sort new captures from the Inbox into collections, star favourites, and write what you like in **My preferences**. Agents read that page first.
 - **With agents:** ask Claude Code or Codex to design something "in my style" or "using my references". The skill makes them run `moodbook prefs` and `moodbook search`, and look at the matching images before they start.
 
+### Motion references
+
+Drop a GIF, MP4 or WebM into the web app, choose **Add reference**, or run `moodbook add clip.mp4`. Each file can be up to 60 MiB. In the extension, right-click a GIF and choose **Save image to Moodbook** or right-click a direct video and choose **Save video to Moodbook**. Reload the unpacked extension after updating. Streaming players, blob URLs and live page animations need a separate recording. A screenshot or a clipboard that supplies only a still image cannot retain movement.
+
+Visible thumbnails animate silently unless you prefer reduced motion. Open a video to seek, pause or turn on sound. Playback depends on your browser’s codec support. Search for `motion`, `video`, `gif`, `mp4` or `webm`. GIFs saved as still images by older versions need to be added again.
+
+With AI descriptions enabled, Moodbook uses FFmpeg to arrange every frame in order on temporary sheets, with frame start times supplied separately. The agent reviews up to 512 frames per call and carries its notes into the next batch. A 30-second clip at 30 fps takes two calls. Long clips can use substantially more AI credits than screenshots. Audio stays out of the description. If extraction fails, the description shows an error and the original stays available.
+
 ## Privacy
 
 - The web app only listens on your own computer (`127.0.0.1`).
-- The extension only sends screenshots to that local address, and only when you start a capture. Changes from the extension need the secret key from setup.
-- Nothing leaves your computer, with two exceptions you control. AI descriptions send each image to Anthropic (Claude Code) or OpenAI (Codex), through your own account. And if you add a git remote, the library syncs to it.
+- The extension only sends captures and media files to that local address, and only when you start a capture. Changes from the extension need the secret key from setup.
+- Nothing leaves your computer, with two exceptions you control. AI descriptions send each image or the reduced-size frame sheets and timing data to Anthropic (Claude Code) or OpenAI (Codex), through your own account. And if you add a git remote, the library syncs to it.
 
 The extension asks for broad permissions ("read and change all your data on all websites" and debugger access), because it needs to screenshot any page and stitch full-page captures. [extension/README.md](extension/README.md) explains each permission.
 

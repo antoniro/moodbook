@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { MAX_WIDTH, MAX_HEIGHT, THUMB_WIDTH, THUMB_MAX_HEIGHT } from './config.mjs';
-import { imagePath, thumbPath, itemDir } from './store.mjs';
+import { imagePath, thumbPath, itemDir, motionPath } from './store.mjs';
 
 const run = promisify(execFile);
 const MAGICK = 'magick';
@@ -15,6 +15,8 @@ const SIGNATURES = [
   ['jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
   ['webp', (b) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'],
   ['gif', (b) => b.toString('ascii', 0, 4) === 'GIF8'],
+  ['webm', (b) => b.readUInt32BE(0) === 0x1a45dfa3 && b.subarray(4, 128).includes('webm')],
+  ['mp4', (b) => b.toString('latin1', 4, 8) === 'ftyp' && /^(isom|iso[2-9]|mp4[12]|avc1|M4V |dash|MSNV)$/.test(b.toString('latin1', 8, 12))],
   ['avif', (b) => b.toString('ascii', 4, 12) === 'ftypavif'],
 ];
 
@@ -26,25 +28,46 @@ export function sniff(buf) {
 }
 
 export function decodeDataUrl(dataUrl) {
-  const m = /^data:image\/[a-z0-9.+-]+;base64,(.+)$/s.exec(String(dataUrl || ''));
+  const m = /^data:(?:image|video)\/[a-z0-9.+-]+;base64,([a-zA-Z0-9+/=]+)$/.exec(String(dataUrl || ''));
   return m ? Buffer.from(m[1], 'base64') : null;
 }
 
-/** Converts any accepted image to the item's image.webp + thumb.webp and returns its size. */
+// Keep the existing WebP paths for thumbnails, AI descriptions and older clients.
 export async function storeImage(id, buf) {
+  if (buf.length > 60 * 1024 * 1024) throw Object.assign(new Error('Choose a file up to 60 MiB.'), { status: 413 });
   const type = sniff(buf);
-  if (!type) throw Object.assign(new Error('That file is not a PNG, JPEG, WebP, GIF or AVIF image.'), { status: 400 });
-  await fsp.mkdir(itemDir(id), { recursive: true });
-  const tmp = path.join(os.tmpdir(), `moodbook-${id}-${process.pid}.${type}`);
-  await fsp.writeFile(tmp, buf);
+  if (!type) throw Object.assign(new Error('Choose a PNG, JPEG, WebP, GIF, AVIF, MP4 or WebM file.'), { status: 400 });
+  const video = type === 'mp4' || type === 'webm';
+  const motion = video || type === 'gif';
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'moodbook-'));
   try {
+    const original = path.join(tmp, `input.${type}`);
+    await fsp.writeFile(original, buf);
+    let frame = original;
+    if (video) {
+      frame = path.join(tmp, 'frame.png');
+      try {
+        await run('ffmpeg', ['-nostdin', '-v', 'error', '-protocol_whitelist', 'file',
+          '-f', type === 'mp4' ? 'mov' : 'matroska', '-i', original, '-map', '0:V:0',
+          '-frames:v', '1', frame], { timeout: 30000 });
+        await fsp.access(frame);
+      } catch (err) {
+        if (err.code === 'ENOENT' && err.syscall === 'spawn ffmpeg') {
+          throw Object.assign(new Error('Install FFmpeg to add videos.'), { status: 503 });
+        }
+        throw Object.assign(new Error('Could not read a video frame. Try another MP4 or WebM file.'), { status: 400 });
+      }
+    }
+    await fsp.mkdir(itemDir(id), { recursive: true });
     const out = imagePath(id);
-    // [0] = first frame only for GIFs. Shrink only, never enlarge.
-    await run(MAGICK, [`${tmp}[0]`, '-auto-orient', '-resize', `${MAX_WIDTH}x${MAX_HEIGHT}>`, '-quality', '90', '-define', 'webp:method=5', out]);
+    await run(MAGICK, [`${frame}[0]`, '-auto-orient', '-resize', `${MAX_WIDTH}x${MAX_HEIGHT}>`, '-quality', '90', '-define', 'webp:method=5', out]);
     await makeThumb(id);
-    return await dimensions(out);
+    const size = await dimensions(out);
+    if (!motion) return size;
+    await fsp.copyFile(original, motionPath(id, type));
+    return { ...size, motionFormat: type };
   } finally {
-    fs.rm(tmp, { force: true }, () => {});
+    await fsp.rm(tmp, { recursive: true, force: true });
   }
 }
 

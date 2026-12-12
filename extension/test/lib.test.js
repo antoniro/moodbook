@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeServerUrl, itemUrl, blockedReason, cropToDevice, rectFromPoints, clampClip, fullPageClip, screenshotScale,
   elementPlan, buildPayload, isRetryable, errorMessage, queueAdd, queueRemove, queueMarkFailed, queueDue, badgeText,
-  MAX_CAPTURE_HEIGHT,
+  MAX_CAPTURE_HEIGHT, readMedia,
 } from '../lib.js';
 
 test('server address is cleaned up', () => {
@@ -122,4 +122,26 @@ test('badge text', () => {
   assert.equal(badgeText(0), '');
   assert.equal(badgeText(3), '3');
   assert.equal(badgeText(120), '99+');
+});
+
+test('right-click downloads keep the original bytes even without a useful MIME type', async () => {
+  for (const [prefix, type] of [
+    ['GIF89a', 'image/gif'],
+    ['0000ftypisom', 'video/mp4'],
+    ['\x1a\x45\xdf\xa3webm', 'video/webm'],
+  ]) {
+    const bytes = Buffer.from(prefix + 'payload', 'latin1');
+    const file = await readMedia(new Response(bytes), type.startsWith('video/'));
+    assert.equal(file.type, type);
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), bytes);
+  }
+});
+
+test('video downloads reject partial files, playlists and oversized responses', async () => {
+  await assert.rejects(readMedia(new Response('partial', { status: 206 }), true), /complete/);
+  for (const header of ['#EXTM3U', '0000ftypqt  ', '\x1a\x45\xdf\xa3matroska']) {
+    await assert.rejects(readMedia(new Response(Buffer.from(header, 'latin1')), true), /MP4 or WebM/);
+  }
+  await assert.rejects(readMedia(new Response('too long'), true, 4), /too large/);
+  await assert.rejects(readMedia(new Response('x', { headers: { 'Content-Length': '80' } }), true, 4), /too large/);
 });

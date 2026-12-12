@@ -180,3 +180,13 @@ export async function copyText(text) {
     return ok;
   }
 }
+
+export function videoPlayer(item, title) {
+  const player = h('video', {
+    src: item.motionUrl, poster: item.imageUrl, controls: true, loop: true, playsinline: true,
+    'aria-label': title, onerror: () => toast('This browser cannot play the video. Open the original file to view it.', { kind: 'error' }),
+  });
+  player.muted = true;
+  player.autoplay = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return player;
+}
