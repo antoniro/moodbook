@@ -11,7 +11,7 @@ The idea comes from the "taste vault" in Chase AI's video [The NEW Fable 5.2 Des
 | Part | What it does |
 |---|---|
 | **Web app** (http://127.0.0.1:4610) | Browse, search and sort your references into collections. Add notes and tags, compare up to three side by side, and paste or drop in images, GIFs and videos. |
-| **Browser extension** (Chrome, Brave, other Chromium browsers) | Save the visible area, a selected area, one element, the full page, or a right-clicked image or video. The page's address is kept with it. |
+| **Browser extension** (Chrome, Brave, other Chromium browsers) | Record motion in a selected area or save the visible area, a selected area, one element, the full page, or a right-clicked image or video. The page's address is kept with it. |
 | **`moodbook` command** | `moodbook search dark pricing`, `moodbook add shot.png`, `moodbook prefs`… for you and for agents. |
 | **Agent skill** | Tells Claude Code and Codex to read your preferences and look at matching references before they design anything. |
 | **AI descriptions** (optional) | If [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex) is installed, each new reference gets a short description of its layout, type, colours and mood, so you can search by words. |
@@ -57,7 +57,9 @@ Then add the browser extension:
 
 ### Motion references
 
-Drop a GIF, MP4 or WebM into the web app, choose **Add reference**, or run `moodbook add clip.mp4`. Each file can be up to 60 MiB. In the extension, right-click a GIF and choose **Save image to Moodbook** or right-click a direct video and choose **Save video to Moodbook**. Reload the unpacked extension after updating. Streaming players, blob URLs and live page animations need a separate recording. A screenshot or a clipboard that supplies only a still image cannot retain movement.
+Drop a GIF, MP4 or WebM into the web app, choose **Add reference**, or run `moodbook add clip.mp4`. Each file can be up to 60 MiB. In the extension, right-click a GIF and choose **Save image to Moodbook** or right-click a direct video and choose **Save video to Moodbook**. Reload the unpacked extension after updating. For streaming players and live page animations, use **Record area**. A screenshot or a clipboard that supplies only a still image cannot retain movement.
+
+To record a video on Instagram or a page interaction, press **Alt+Shift+R** or choose **Record area** in the Moodbook popup. Drag a box around the motion and release to start. Keep that tab visible. The box stays fixed while you interact with the page. **Enter** saves early and **Esc** discards. After 15 seconds Moodbook saves a silent WebM automatically. Switching tabs, resizing or loading another page cancels the recording. Protected video may appear black.
 
 Visible thumbnails animate silently unless you prefer reduced motion. Open a video to seek, pause or turn on sound. Playback depends on your browser’s codec support. Search for `motion`, `video`, `gif`, `mp4` or `webm`. GIFs saved as still images by older versions need to be added again.
 

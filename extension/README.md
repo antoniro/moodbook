@@ -14,6 +14,7 @@ Saves screenshots, images and videos to Moodbook, your local library of referenc
 
 | How | What gets saved | `captureType` |
 |---|---|---|
+| Popup → **Record area**, `Alt+Shift+R`, right-click → *Record area… (Moodbook)* | A silent WebM of a selected area, up to 15 seconds | `record` |
 | Popup → **Visible area**, `Alt+Shift+V`, right-click page → *Save visible area to Moodbook* | What is on screen | `visible` |
 | Popup → **Select area**, `Alt+Shift+S`, right-click page → *Select area…* | A box you drag (Esc cancels) | `region` |
 | Popup → **Pick element**, `Alt+Shift+E` | The element you click (↑ parent, ↓ back, Esc cancels). Taller than the screen → full-page method with a clip | `element` |
@@ -21,7 +22,9 @@ Saves screenshots, images and videos to Moodbook, your local library of referenc
 | Right-click an image → *Save image to Moodbook* | The original image, including animation for GIFs. For known still-image URLs the extension can also capture the image's box on screen if the download fails. | `image` |
 | Right-click a video → *Save video to Moodbook* | The original MP4 or WebM file, including audio | `video` |
 
-Downloads are limited to 60 MiB. Video saving needs a direct file URL. It cannot record the screen or save streaming players that use a temporary `blob:` URL. Screenshot shortcuts still capture a single frame.
+Downloads are limited to 60 MiB. Video saving needs a direct file URL. If the player hides the video URL, choose **Record area**. Screenshot shortcuts still capture a single frame.
+
+Drag a rectangle over the animation and release to start. Keep the tab visible. The frame stays in place while you scroll or interact. **Enter** saves early, **Esc** cancels and the clip saves automatically after 15 seconds. Switching tabs, navigating to another document or resizing cancels it. Recordings use up to 30 frames per second and 1920 pixels on the longer side. Protected video may appear black.
 
 - The popup has a collection list (from `GET /api/stats`, Inbox by default, remembered), an optional note, and a status line with a link to the saved item.
 - Shortcuts and right-click menus use the last collection you picked in the popup, with no note. Change shortcuts at `chrome://extensions/shortcuts`.
@@ -34,6 +37,8 @@ Downloads are limited to 60 MiB. Video saving needs a direct file URL. It cannot
 | Permission | Why |
 |---|---|
 | `activeTab` | Capture the tab you clicked the button on. |
+| `tabCapture` | Get a video stream of the tab you invoked Moodbook on. No audio or other windows are requested. |
+| `offscreen` | Crop frames locally and encode only the selected box while the popup is closed. The recording document closes afterwards. |
 | `scripting` | Put the select-area / pick-element overlay and the toast into the page, only when you start a capture. Nothing runs on pages by itself (no content scripts in the manifest). |
 | `contextMenus` | The right-click entries. |
 | `storage` | Server address, token, last collection, and the retry queue. Kept in `storage.local` on this computer only (not synced). |

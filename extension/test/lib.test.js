@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeServerUrl, itemUrl, blockedReason, cropToDevice, rectFromPoints, clampClip, fullPageClip, screenshotScale,
   elementPlan, buildPayload, isRetryable, errorMessage, queueAdd, queueRemove, queueMarkFailed, queueDue, badgeText,
-  MAX_CAPTURE_HEIGHT, readMedia,
+  MAX_CAPTURE_HEIGHT, readMedia, recordingCrop,
 } from '../lib.js';
 
 test('server address is cleaned up', () => {
@@ -144,4 +144,16 @@ test('video downloads reject partial files, playlists and oversized responses', 
   }
   await assert.rejects(readMedia(new Response('too long'), true, 4), /too large/);
   await assert.rejects(readMedia(new Response('x', { headers: { 'Content-Length': '80' } }), true, 4), /too large/);
+});
+
+test('recording maps the selection at fractional scaling and bounds the encoded dimensions', () => {
+  const viewport = { width: 978, height: 1131 };
+  const size = { width: 1222, height: 1414 };
+  assert.deepEqual(recordingCrop({ x: 160, y: 100, width: 360, height: 240 }, viewport, size),
+    { x: 199, y: 125, width: 451, height: 301, outputWidth: 450, outputHeight: 300 });
+  const large = recordingCrop({ x: 0, y: 0, ...viewport }, viewport, { width: 2160, height: 3840 });
+  assert.equal(large.outputHeight, 1920);
+  assert.equal(large.outputWidth, 1080);
+  assert.equal(recordingCrop({ x: -30, y: 0, width: 20, height: 40 }, viewport, size), null);
+  assert.ok(blockedReason('file:///tmp/video.html', 'record'));
 });

@@ -11,7 +11,7 @@ const exists = (f) => fs.existsSync(path.join(dir, f));
 test('manifest is MV3 with the expected permissions', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual([...manifest.permissions].sort(),
-    ['activeTab', 'alarms', 'contextMenus', 'debugger', 'scripting', 'storage', 'unlimitedStorage'].sort());
+    ['activeTab', 'alarms', 'contextMenus', 'debugger', 'offscreen', 'scripting', 'storage', 'tabCapture', 'unlimitedStorage'].sort());
   assert.deepEqual(manifest.host_permissions, ['<all_urls>']);
   assert.equal(Object.keys(manifest.commands).length <= 4, true, 'Chrome allows at most 4 suggested shortcuts');
 });
@@ -22,7 +22,7 @@ test('branding: Moodbook name and token location', () => {
   const options = fs.readFileSync(path.join(dir, 'options.html'), 'utf8');
   assert.match(options, /~\/\.config\/moodbook\/extension-token/);
   const bg = fs.readFileSync(path.join(dir, 'background.js'), 'utf8');
-  for (const t of ['Save image to Moodbook', 'Save visible area to Moodbook', 'Select area… (Moodbook)', 'Saved to Moodbook']) assert.ok(bg.includes(t), t);
+  for (const t of ['Record area… (Moodbook)', 'Save image to Moodbook', 'Save visible area to Moodbook', 'Select area… (Moodbook)', 'Saved to Moodbook']) assert.ok(bg.includes(t), t);
   for (const f of ['manifest.json', 'options.html', 'popup.html', 'popup.js', 'background.js', 'lib.js', 'content/picker.js', 'README.md']) {
     assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /taste.?vault/i, f);
   }

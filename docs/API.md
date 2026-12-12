@@ -11,7 +11,7 @@ The web app is the static files in `public/` (served at `/`; unknown non-API pat
   "title": "Linear - pricing page",
   "sourceUrl": "https://linear.app/pricing",      // "" for desktop screenshots
   "pageTitle": "Pricing – Linear",
-  "captureType": "region",                         // visible | region | element | fullpage | image | video | desktop | upload
+  "captureType": "region",                         // visible | region | element | fullpage | image | video | record | desktop | upload
   "capturedAt": "2026-11-16T16:40:27.000Z",
   "updatedAt": "…",
   "collection": "dither-mono",                     // collection slug, or null = Inbox (not sorted yet)
