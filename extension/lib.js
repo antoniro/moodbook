@@ -28,11 +28,11 @@ export function itemUrl(server, id) {
 
 // ---- pages we cannot capture --------------------------------------------
 
-const SCRIPT_MODES = new Set(['region', 'element', 'image-box']);
+const SCRIPT_MODES = new Set(['record', 'region', 'element', 'image-box']);
 
 /**
  * Returns a plain-language reason when `mode` cannot work on the page at `url`, or '' when it can.
- * Modes: visible | region | element | fullpage | image-box (the on-screen box of an image).
+ * Modes: record | visible | region | element | fullpage | image-box (the on-screen box of an image).
  */
 export function blockedReason(url, mode) {
   let u;
@@ -77,6 +77,16 @@ export function cropToDevice(rect, viewport, image, dpr = 1) {
   y0 = clamp(y0, 0, image.height); y1 = clamp(y1, 0, image.height);
   if (x1 - x0 < 1 || y1 - y0 < 1) return null;
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+// Use actual stream pixels at the current zoom. Keep VP8 dimensions even
+// and bound the encoding cost of recording a large, high-DPI selection.
+export function recordingCrop(rect, viewport, size) {
+  const crop = cropToDevice(rect, viewport, size);
+  if (!crop) return null;
+  const scale = Math.min(1, 1920 / Math.max(crop.width, crop.height));
+  const even = (n) => Math.max(2, 2 * Math.floor(n * scale / 2));
+  return { ...crop, outputWidth: even(crop.width), outputHeight: even(crop.height) };
 }
 
 /** A rectangle from two drag points, in any direction. */

@@ -77,6 +77,7 @@ const CAPTURE_TYPES = {
   region: 'Selected area',
   element: 'Page element',
   fullpage: 'Full page',
+  record: 'Recorded area',
   video: 'Video from a page',
   image: 'Image from a page',
   desktop: 'Desktop screenshot',

@@ -263,6 +263,11 @@ async function startCapture(mode, tab, { collection, note } = {}) {
     return { ok: false, error: reason };
   }
   try {
+    if (recording) {
+      const error = 'Finish the recording first. Enter saves it and Esc cancels.';
+      if (recording.sender.tab.id !== tab.id) await toast(tab.id, error, 'error');
+      return { ok: false, error };
+    }
     if (mode === 'visible' || mode === 'fullpage') await hideOwnUi(tab.id);
     if (mode === 'visible') {
       const image = await captureVisible(tab.windowId);
@@ -272,11 +277,11 @@ async function startCapture(mode, tab, { collection, note } = {}) {
       const shot = await captureWithDebugger(tab.id, (m) => fullPageClip(m));
       return await finish(tab, 'fullpage', shot.dataUrl, { ...opts, extra: shot.truncated ? ' (cut at 16,000 px tall)' : '' });
     }
-    if (mode === 'region' || mode === 'element') {
+    if (mode === 'record' || mode === 'region' || mode === 'element') {
       const session = newQueueId();
       await chrome.storage.session.set({ [`pick:${tab.id}`]: { session, mode, captureType: mode, ...opts } });
       await injectPicker(tab.id);
-      await callPicker(tab.id, mode === 'region' ? 'selectArea' : 'pickElement', session);
+      await callPicker(tab.id, mode === 'element' ? 'pickElement' : 'selectArea', session, mode === 'record');
       return { ok: true, started: true };
     }
     return { ok: false, error: `Unknown capture mode "${mode}".` };
@@ -291,7 +296,7 @@ async function startCapture(mode, tab, { collection, note } = {}) {
 async function onPicked(msg, tab) {
   const key = `pick:${tab.id}`;
   const { [key]: pending } = await chrome.storage.session.get(key);
-  if (!pending || pending.session !== msg.session) return;
+  if (!pending || pending.mode === 'record' || pending.session !== msg.session) return;
   await chrome.storage.session.remove(key);
   const opts = { collection: pending.collection, note: pending.note };
   await hideOwnUi(tab.id);
@@ -373,6 +378,7 @@ function createMenus() {
     chrome.contextMenus.create({ id: 'tv-image', title: 'Save image to Moodbook', contexts: ['image'] });
     chrome.contextMenus.create({ id: 'tv-video', title: 'Save video to Moodbook', contexts: ['video'] });
     chrome.contextMenus.create({ id: 'tv-visible', title: 'Save visible area to Moodbook', contexts: ['page', 'frame', 'selection', 'link'] });
+    chrome.contextMenus.create({ id: 'tv-record', title: 'Record area… (Moodbook)', contexts: ['page', 'frame', 'selection', 'link', 'image', 'video'] });
     chrome.contextMenus.create({ id: 'tv-region', title: 'Select area… (Moodbook)', contexts: ['page', 'frame', 'selection', 'link'] });
   });
 }
@@ -384,11 +390,12 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!tab?.id) return;
   if (info.menuItemId === 'tv-image' || info.menuItemId === 'tv-video') saveMedia(info.srcUrl, tab, info.menuItemId === 'tv-video');
   else if (info.menuItemId === 'tv-visible') startCapture('visible', tab);
+  else if (info.menuItemId === 'tv-record') startCapture('record', tab);
   else if (info.menuItemId === 'tv-region') startCapture('region', tab);
 });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
-  const mode = { 'capture-region': 'region', 'capture-visible': 'visible', 'capture-element': 'element' }[command];
+  const mode = { 'record-area': 'record', 'capture-region': 'region', 'capture-visible': 'visible', 'capture-element': 'element' }[command];
   if (!mode) return;
   const t = tab?.id ? tab : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
   if (t) startCapture(mode, t);
@@ -399,6 +406,12 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === RETRY_ALARM) f
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const reply = (p) => { p.then(sendResponse, (err) => sendResponse({ ok: false, error: plainError(err) })); return true; };
   switch (msg?.type) {
+    case 'recording-started':
+      if (sender.url === chrome.runtime.getURL('recorder.html')) {
+        try { recording?.postMessage({ type: 'recording', seconds: msg.seconds }); }
+        catch { /* The user cancelled as the stream started. */ }
+      }
+      return false;
     case 'tv-picked': if (sender.tab) onPicked(msg, sender.tab); return false;
     case 'tv-cancelled': if (sender.tab) chrome.storage.session.remove(`pick:${sender.tab.id}`); return false;
     case 'capture': return reply((async () => {
@@ -416,4 +429,70 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'stats': return reply(vault('/api/stats'));
     default: return false;
   }
+});
+
+// A port ties the recording to the selecting document. Navigating away or
+// cancelling disconnects it, so no clip from the next page can be saved.
+let recording = null;
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'record-area' || !port.sender.tab || port.sender.frameId !== 0) return;
+  const tab = port.sender.tab;
+  let cancelled = false;
+  let timeout;
+  const cancel = () => {
+    cancelled = true;
+    if (recording === port) chrome.offscreen.closeDocument().catch(() => {});
+  };
+  // Chromium can keep document.hidden false while a tab is captured.
+  const switched = ({ windowId, tabId }) => {
+    if (windowId === tab.windowId && tabId !== tab.id) cancel();
+  };
+  port.onDisconnect.addListener(cancel);
+  port.onMessage.addListener(async (msg) => {
+    if (msg.type === 'stop' && recording === port) {
+      await chrome.runtime.sendMessage({ type: 'stop-recording' }).catch(() => {});
+      return;
+    }
+    if (msg.type !== 'start') return;
+    if (recording) {
+      port.disconnect();
+      await toast(tab.id, 'Finish the other recording first.', 'error');
+      return;
+    }
+    recording = port;
+    chrome.tabs.onActivated.addListener(switched);
+    try {
+      const key = `pick:${tab.id}`;
+      const { [key]: pending } = await chrome.storage.session.get(key);
+      if (pending?.mode !== 'record' || pending.session !== msg.session) throw new Error('Select the area again.');
+      await chrome.storage.session.remove(key);
+      if (!(await chrome.tabs.get(tab.id)).active) return;
+      if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument();
+      if (cancelled) return;
+      await chrome.offscreen.createDocument({
+        url: 'recorder.html', reasons: ['USER_MEDIA'], justification: 'Record only the selected area of the current tab as silent WebM.',
+      });
+      if (cancelled) return;
+      const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
+      if (cancelled) return;
+      // A stalled capture must not hold the tab stream or block future recordings.
+      timeout = setTimeout(() => chrome.offscreen.closeDocument().catch(() => {}), 25000);
+      const result = await chrome.runtime.sendMessage({ type: 'record-tab', streamId, rect: msg.rect, viewport: msg.viewport, dpr: msg.dpr }).catch(() => null);
+      clearTimeout(timeout);
+      if (result?.error) throw new Error(result.error);
+      if (!result?.image) throw new Error('Recording stopped before a clip was ready.');
+      if (!cancelled) {
+        port.postMessage({ type: 'saving' });
+        await finish(tab, 'record', result.image, pending);
+      }
+    } catch (err) {
+      if (!cancelled) await toast(tab.id, plainError(err), 'error');
+    } finally {
+      chrome.tabs.onActivated.removeListener(switched);
+      clearTimeout(timeout);
+      await chrome.offscreen.closeDocument().catch(() => {});
+      recording = null;
+      port.disconnect();
+    }
+  });
 });

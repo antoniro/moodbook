@@ -55,7 +55,7 @@
   `;
 
   // ---- select area -------------------------------------------------------
-  async function selectArea(session) {
+  async function selectArea(session, record = false) {
     stop();
     await hideToast();
     const { el, root } = host('moodbook-select');
@@ -65,7 +65,7 @@
       .shade { position: fixed; inset: 0; background: rgba(15,16,17,.55); }
       .box { position: fixed; display: none; outline: 1px solid ${ACCENT}; box-shadow: 0 0 0 100vmax rgba(15,16,17,.55); }
     </style><div class="shade"></div><div class="box"></div><div class="label" style="display:none"></div>
-    <div class="hint">Drag to select an area · <b>Esc</b> to cancel</div>`;
+    <div class="hint">${record ? 'Drag to record 15s · Enter saves early' : 'Drag to select an area'} · <b>Esc</b> to cancel</div>`;
     const shade = root.querySelector('.shade');
     const box = root.querySelector('.box');
     const label = root.querySelector('.label');
@@ -81,15 +81,16 @@
       label.style.left = `${Math.min(rect.x, window.innerWidth - 90)}px`;
       label.style.top = `${below ? rect.y + rect.height + 6 : Math.max(4, rect.y - 24)}px`;
     };
-    const down = (e) => { if (e.button !== 0) return; e.preventDefault(); start = { x: e.clientX, y: e.clientY }; rect = null; };
-    const move = (e) => { if (!start) return; e.preventDefault(); rect = toRect(start, { x: e.clientX, y: e.clientY }); draw(); };
+    const down = (e) => { if (e.button !== 0 || (record && !e.isTrusted)) return; e.preventDefault(); start = { x: e.clientX, y: e.clientY }; rect = null; };
+    const move = (e) => { if (!start || (record && !e.isTrusted)) return; e.preventDefault(); rect = toRect(start, { x: e.clientX, y: e.clientY }); draw(); };
     const up = async (e) => {
-      if (!start) return;
+      if (!start || (record && !e.isTrusted)) return;
       e.preventDefault();
       const r = rect; start = null;
       if (!r || r.width < 4 || r.height < 4) { rect = null; box.style.display = 'none'; label.style.display = 'none'; shade.style.display = 'block'; return; }
       const info = viewportInfo();
       teardown();
+      if (record) return recordArea(session, r, info);
       await nextPaint();
       send({ type: 'tv-picked', session, mode: 'region', rect: r, ...info });
     };
@@ -106,6 +107,67 @@
       active = null;
     }
     active = teardown;
+  }
+
+  function recordArea(session, rect, info) {
+    const port = chrome.runtime.connect({ name: 'record-area' });
+    const { el, root } = host('moodbook-record');
+    const { x, y, width, height } = rect;
+    const hint = document.createElement('div');
+    root.innerHTML = `<style>${BASE_CSS}</style><div style="position:fixed;left:${x}px;top:${y}px;width:${width}px;height:${height}px;outline:2px solid #ff5656;outline-offset:3px"></div>`;
+    hint.className = 'hint';
+    hint.style.boxShadow = 'none';
+    hint.textContent = 'Starting recording… · Esc cancels';
+    // Keep all instructions outside the crop, even for a full-height selection.
+    if (y >= 54) hint.style.top = '8px';
+    else if (innerHeight - y - height >= 54) { hint.style.top = 'auto'; hint.style.bottom = '8px'; }
+    else hint.hidden = true;
+    root.append(hint);
+    let timer, ready = false;
+    const cancel = () => {
+      cleanup();
+      port.disconnect();
+      toast('Recording cancelled.');
+    };
+    const key = (e) => {
+      if (!e.isTrusted || !['Enter', 'Escape'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') return cancel();
+      if (ready) {
+        ready = false;
+        clearInterval(timer);
+        hint.textContent = 'Finishing…';
+        port.postMessage({ type: 'stop' });
+      }
+    };
+    function cleanup() {
+      clearInterval(timer);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('resize', cancel);
+      window.removeEventListener('pagehide', cancel);
+      document.removeEventListener('visibilitychange', cancel);
+      el.remove();
+      if (active === cancel) active = null;
+    }
+    active = cancel;
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('resize', cancel);
+    window.addEventListener('pagehide', cancel);
+    document.addEventListener('visibilitychange', cancel);
+    port.onDisconnect.addListener(cleanup);
+    port.onMessage.addListener((msg) => {
+      if (msg.type === 'saving') { cleanup(); return; }
+      ready = true;
+      const end = Date.now() + msg.seconds * 1000;
+      const tick = () => {
+        const left = Math.ceil((end - Date.now()) / 1000);
+        hint.textContent = left > 0 ? `● REC · ${left}s · Enter saves · Esc cancels` : 'Finishing…';
+      };
+      tick();
+      timer = setInterval(tick, 250);
+    });
+    port.postMessage({ type: 'start', session, rect, ...info });
   }
 
   // ---- pick element ------------------------------------------------------
