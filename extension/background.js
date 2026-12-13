@@ -383,7 +383,7 @@ async function saveMedia(srcUrl, tab, video) {
 // ---- menus, shortcuts, messages ----------------------------------------------
 function createMenus() {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'tv-image', title: 'Save image to Moodbook', contexts: ['image'] });
+    chrome.contextMenus.create({ id: 'tv-image', title: 'Save image or GIF to Moodbook', contexts: ['image'] });
     chrome.contextMenus.create({ id: 'tv-video', title: 'Save video to Moodbook', contexts: ['video'] });
     chrome.contextMenus.create({ id: 'tv-visible', title: 'Save visible area to Moodbook', contexts: ['page', 'frame', 'selection', 'link'] });
     chrome.contextMenus.create({ id: 'tv-record', title: 'Record area… (Moodbook)', contexts: ['page', 'frame', 'selection', 'link', 'image', 'video'] });
