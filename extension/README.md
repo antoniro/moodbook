@@ -19,7 +19,7 @@ Saves screenshots, images and videos to Moodbook, your local library of referenc
 | Popup → **Select area**, `Alt+Shift+S`, right-click page → *Select area…* | A box you drag (Esc cancels) | `region` |
 | Popup → **Pick element**, `Alt+Shift+E` | The element you click (↑ parent, ↓ back, Esc cancels). Taller than the screen → full-page method with a clip | `element` |
 | Popup → **Full page** | The whole page, cut at 16,000 CSS px tall (the toast says so) | `fullpage` |
-| Right-click an image → *Save image to Moodbook* | The original image, including animation for GIFs. For known still-image URLs the extension can also capture the image's box on screen if the download fails. | `image` |
+| Right-click an image → *Save image or GIF to Moodbook* | The original image, including animation for GIFs. For known still-image URLs the extension can also capture the image's box on screen if the download fails. | `image` |
 | Right-click a video → *Save video to Moodbook* | The original MP4 or WebM file, including audio | `video` |
 
 Downloads are limited to 60 MiB. Video saving needs a direct file URL. If the player hides the video URL, choose **Record area**. Screenshot shortcuts still capture a single frame.

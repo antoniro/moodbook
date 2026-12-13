@@ -51,13 +51,13 @@ Then add the browser extension:
 
 ## Using it
 
-- **While browsing:** click the Moodbook button, or press **Alt+Shift+S** to select an area, **Alt+Shift+V** for the visible area, or **Alt+Shift+E** to pick one element. You can also right-click any image and choose **Save image to Moodbook**.
+- **While browsing:** click the Moodbook button, or press **Alt+Shift+S** to select an area, **Alt+Shift+V** for the visible area, or **Alt+Shift+E** to pick one element. You can also right-click any image or GIF and choose **Save image or GIF to Moodbook**.
 - **In the web app:** sort new captures from the Inbox into collections, star favourites, and write what you like in **My preferences**. Agents read that page first.
 - **With agents:** ask Claude Code or Codex to design something "in my style" or "using my references". The skill makes them run `moodbook prefs` and `moodbook search`, and look at the matching images before they start.
 
 ### Motion references
 
-Drop a GIF, MP4 or WebM into the web app, choose **Add reference**, or run `moodbook add clip.mp4`. Each file can be up to 60 MiB. In the extension, right-click a GIF and choose **Save image to Moodbook** or right-click a direct video and choose **Save video to Moodbook**. Reload the unpacked extension after updating. For streaming players and live page animations, use **Record area**. A screenshot or a clipboard that supplies only a still image cannot retain movement.
+Drop a GIF, MP4 or WebM into the web app, choose **Add reference**, or run `moodbook add clip.mp4`. Each file can be up to 60 MiB. In the extension, right-click a GIF and choose **Save image or GIF to Moodbook** or right-click a direct video and choose **Save video to Moodbook**. Reload the unpacked extension after updating. For streaming players and live page animations, use **Record area**. A screenshot or a clipboard that supplies only a still image cannot retain movement.
 
 To record a video on Instagram or a page interaction, press **Alt+Shift+M** or choose **Record area** in the Moodbook popup. Drag a box around the motion and release to start. Keep that tab visible. The box stays fixed while you interact with the page. **Enter** saves early and **Esc** discards. After 15 seconds by default (configurable from 3 to 60 seconds in extension options) Moodbook saves a silent WebM automatically. Switching tabs, resizing or loading another page cancels the recording. Protected video may appear black.
 
