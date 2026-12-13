@@ -15,6 +15,7 @@ Ground the design in their references, not in generic defaults. Start from their
 
 - `moodbook search pricing` · `moodbook search "dark mode"` · `moodbook search --collection "Dither Mono"` · `moodbook search --tag serif`. Every word must match, so search narrowly and try a few.
 - `moodbook search` with no words lists everything (newest first); add `--limit 20`. `--json` gives full details, including the absolute `image` path. Motion references also have an `original` path. Search for `motion` to find them. Review the full original sequence, including its timing and transitions, before describing or using the movement. The WebP image shows only the opening frame. If you cannot inspect the sequence, say so.
+- **When the owner pastes specific Moodbook references or IDs** (such as `20261212-194253-35f4` or a "Moodbook references" block from the web app): run `moodbook show <id1> <id2> ...` to fetch all of them in one call, open their actual `image` (and `original` motion) files, treat them as the primary references for this task, and still read `moodbook prefs`. If any ID is missing locally, tell the owner and suggest `moodbook sync` before proceeding.
 
 Open the best few matches and look at them: the text descriptions are only an index, the picture is the reference. Their own note and tags outweigh the AI description; if a note says what they liked, take that part, not the whole page.
 

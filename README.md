@@ -52,7 +52,7 @@ Then add the browser extension:
 ## Using it
 
 - **While browsing:** click the Moodbook button, or press **Alt+Shift+S** to select an area, **Alt+Shift+V** for the visible area, or **Alt+Shift+E** to pick one element. You can also right-click any image or GIF and choose **Save image or GIF to Moodbook**.
-- **In the web app:** sort new captures from the Inbox into collections, star favourites, and write what you like in **My preferences**. Agents read that page first.
+- **In the web app:** sort new captures from the Inbox into collections, star favourites, select references to compare or click **Copy for agent** to paste them straight into a coding agent, and write what you like in **My preferences**. Agents read that page first.
 - **With agents:** ask Claude Code or Codex to design something "in my style" or "using my references". The skill makes them run `moodbook prefs` and `moodbook search`, and look at the matching images before they start.
 
 ### Motion references

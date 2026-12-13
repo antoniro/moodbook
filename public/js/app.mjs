@@ -223,7 +223,7 @@ function buildShell(route) {
         h('kbd', { class: 'kbd', 'aria-hidden': 'true' }, '/')),
       h('div', { class: 'toolbar-right' },
         h('label', { class: 'sort' }, h('span', { class: 'sort-label' }, 'Sort'), sort, icon('chevronDown', 'icon sort-chevron')),
-        h('p', { class: 'compare-hint' }, results, h('span', { class: 'hint-text' }, 'Select up to 3 references to compare')))),
+        h('p', { class: 'compare-hint' }, results, h('span', { class: 'hint-text' }, 'Select references to compare or copy for an agent')))),
     grid);
   shell = { key: routeHash(route), route, title, count, desc, grid, search, results, cards: new Map() };
   prefs = null;
@@ -339,10 +339,10 @@ function selectionChanged() {
 function card(item, inboxMode) {
   const title = itemTitle(item);
   const href = `#item/${encodeURIComponent(item.id)}`;
-  const check = h('input', { type: 'checkbox', 'aria-label': `Select ${title} to compare` });
+  const check = h('input', { type: 'checkbox', 'aria-label': `Select ${title}` });
   check.addEventListener('change', () => {
-    const { selected, ok } = toggleSelection(state.selected, item.id, 3);
-    if (!ok) { check.checked = false; toast('You can compare up to 3 references at a time.'); return; }
+    const { selected, ok } = toggleSelection(state.selected, item.id, 20);
+    if (!ok) { check.checked = false; toast('You can select up to 20 references at a time.'); return; }
     state.selected = selected;
     selectionChanged();
   });
@@ -352,7 +352,7 @@ function card(item, inboxMode) {
       h('a', { class: 'card-thumb', href, tabindex: '-1' },
         thumbnail(item, title),
         item.motionFormat && h('span', { class: 'card-format' }, item.motionFormat.toUpperCase())),
-      h('label', { class: 'card-check', title: 'Select to compare' }, check, h('span', { class: 'check-box', 'aria-hidden': 'true' }, icon('check'))),
+      h('label', { class: 'card-check', title: 'Select reference' }, check, h('span', { class: 'check-box', 'aria-hidden': 'true' }, icon('check'))),
       item.starred ? h('span', { class: 'card-star', title: 'Starred' }, icon('star')) : null,
       host ? h('a', { class: 'card-src', href: item.sourceUrl, target: '_blank', rel: 'noopener noreferrer', title: `Open ${host}`, 'aria-label': `Open ${host} in a new tab` }, h('span', {}, host), icon('external')) : null),
     h('div', { class: 'card-row' },

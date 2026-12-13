@@ -14,7 +14,7 @@ const HELP = `moodbook: your library of web design references
       --title T  --url U  --collection C  --tags a,b  --note N  --source desktop|upload
   moodbook search [words] [options]      Find references (all words must match)
       --collection C  --tag T  --limit N  --json
-  moodbook show <id> [--json]            Everything about one reference, including the image path
+  moodbook show <id...> [--json]         Everything about one or more references, including image paths
   moodbook collections [--json]          Collections and how many references each holds
   moodbook prefs                         Print "My preferences" (what the owner likes, in their words)
   moodbook describe <id>|--all-missing   (Re)write AI descriptions (needs the server running)
@@ -103,12 +103,35 @@ async function main() {
     }
     case 'show': {
       const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { json: { type: 'boolean' } } });
-      const item = await store.getItem(positionals[0]);
-      if (!item) throw new Error('No reference with that id.');
-      if (values.json) return console.log(JSON.stringify(forJson(item), null, 2));
-      const cols = await store.listCollections();
-      console.log(line(item, cols));
-      for (const k of ['pageType', 'palette', 'typography', 'layout', 'mood']) if (item.ai?.[k]) console.log(`  ${k}: ${item.ai[k]}`);
+      if (!positionals.length) throw new Error('Give at least one reference id.');
+      const found = [];
+      const missing = [];
+      for (const id of positionals) {
+        const item = await store.getItem(id);
+        if (item) found.push(item);
+        else missing.push(id);
+      }
+      if (values.json) {
+        if (positionals.length === 1) {
+          if (found.length) console.log(JSON.stringify(forJson(found[0]), null, 2));
+        } else {
+          console.log(JSON.stringify(found.map(forJson), null, 2));
+        }
+      } else if (found.length) {
+        const cols = await store.listCollections();
+        const blocks = found.map((item) => {
+          const out = [line(item, cols)];
+          for (const k of ['pageType', 'palette', 'typography', 'layout', 'mood']) if (item.ai?.[k]) out.push(`  ${k}: ${item.ai[k]}`);
+          return out.join('\n');
+        });
+        console.log(blocks.join('\n\n'));
+      }
+      if (missing.length) {
+        for (const id of missing) {
+          console.error(`Reference ${id} not found locally. If it was saved on another machine, run \`moodbook sync\` first.`);
+        }
+        process.exitCode = 1;
+      }
       return;
     }
     case 'collections': {

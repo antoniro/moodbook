@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   parseRoute, routeHash, isListView, collectionParam, dotColor, DOT_COLORS, INBOX_COLOR, itemTitle,
   hostOf, isWebUrl, plural, formatDate, captureTypeLabel, parseTags, toggleSelection, neighbours, mediaFiles,
+  formatAgentReferences,
 } from '../public/js/util.mjs';
 
 test('parseRoute reads every hash the page uses', () => {
@@ -112,4 +113,34 @@ test('mediaFiles keeps images, MP4 and WebM', () => {
   const files = [{ type: 'image/png' }, { type: 'text/plain' }, { type: 'image/webp' }, { type: 'video/mp4' }, { type: 'video/webm' }, { type: 'video/quicktime' }, null];
   assert.equal(mediaFiles(files).length, 4);
   assert.deepEqual(mediaFiles(undefined), []);
+});
+
+test('formatAgentReferences produces a portable, sanitized snippet', () => {
+  assert.equal(formatAgentReferences([]), '');
+  const single = formatAgentReferences([{
+    id: '20261212-194253-35f4',
+    title: 'Hand lettering',
+    motionFormat: 'gif',
+    collection: null,
+    note: 'Line 1\n`code`   line 2',
+    sourceUrl: 'https://dribbble.com/shots/1',
+  }], (slug) => slug || 'Inbox');
+  assert.equal(single, [
+    'Moodbook reference. Check my preferences and inspect the actual file before designing:',
+    '',
+    '1. `20261212-194253-35f4` — Hand lettering [GIF] · Inbox',
+    '   Note: Line 1 code line 2',
+    '   Source: https://dribbble.com/shots/1',
+    '',
+    'moodbook show 20261212-194253-35f4',
+  ].join('\n'));
+
+  const multi = formatAgentReferences([
+    { id: '20261212-194253-35f4', title: 'First', collection: 'motion', note: 'x'.repeat(250), sourceUrl: 'javascript:alert(1)' },
+    { id: '20261212-190842-285c', ai: { title: 'Second' }, collection: null, note: '' },
+  ], (slug) => (slug === 'motion' ? 'Motion' : 'Inbox'));
+  assert.match(multi, /^Moodbook references \(2\)\./);
+  assert.match(multi, /1\. `20261212-194253-35f4` — First · Motion\n   Note: x{199}…\n2\. `20261212-190842-285c` — Second · Inbox/);
+  assert.doesNotMatch(multi, /javascript:/);
+  assert.match(multi, /moodbook show 20261212-194253-35f4 20261212-190842-285c$/);
 });

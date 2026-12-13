@@ -118,3 +118,30 @@ export function debounce(fn, ms) {
 export function mediaFiles(files) {
   return [...(files || [])].filter((f) => f && /^(image\/|video\/(mp4|webm)$)/.test(f.type));
 }
+
+function cleanLine(text, max = 0) {
+  const flat = String(text || '').replace(/[`\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!max || flat.length <= max) return flat;
+  return `${flat.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** Portable plain-text/Markdown snippet for pasting selected Moodbook references into a coding agent. */
+export function formatAgentReferences(items, nameOfCollection = (slug) => slug || 'Inbox') {
+  const list = (items || []).filter((item) => item?.id);
+  if (!list.length) return '';
+  const head = list.length === 1
+    ? 'Moodbook reference. Check my preferences and inspect the actual file before designing:'
+    : `Moodbook references (${list.length}). Check my preferences and inspect the actual files before designing:`;
+  const entries = list.map((item, idx) => {
+    const title = cleanLine(itemTitle(item), 120) || 'Untitled';
+    const format = item.motionFormat ? ` [${String(item.motionFormat).toUpperCase()}]` : '';
+    const col = cleanLine(nameOfCollection(item.collection), 80) || 'Inbox';
+    const lines = [`${idx + 1}. \`${item.id}\` — ${title}${format} · ${col}`];
+    const note = cleanLine(item.note, 200);
+    if (note) lines.push(`   Note: ${note}`);
+    if (isWebUrl(item.sourceUrl)) lines.push(`   Source: ${item.sourceUrl}`);
+    return lines.join('\n');
+  });
+  const ids = list.map((item) => item.id).join(' ');
+  return `${head}\n\n${entries.join('\n')}\n\nmoodbook show ${ids}`;
+}
