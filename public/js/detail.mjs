@@ -4,6 +4,7 @@ import * as api from './api.mjs';
 import { state, hooks, collectionName, collectionBySlug } from './state.mjs';
 import { itemTitle, hostOf, isWebUrl, formatDate, captureTypeLabel, parseTags, neighbours, dotColor } from './util.mjs';
 import { collectionPicker } from './collections.mjs';
+import { copyForAgent } from './compare.mjs';
 
 let view = null; // { id, item, root, stage, img, panel, ai }
 
@@ -239,8 +240,10 @@ function panelContent(item) {
       item.width ? fact('Size', `${item.width} × ${item.height}px`) : null)),
     view.ai,
     h('div', { class: 'panel-actions' },
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => copyForAgent([view?.item || item]) }, icon('copy'), 'Copy for agent'),
       h('button', { class: 'btn btn-secondary', type: 'button', onclick: async () => {
-        toast(await copyText(item.path) ? 'File path copied' : 'Couldn’t copy. The path is ' + item.path, { kind: 'success' });
+        const current = view?.item || item;
+        toast(await copyText(current.path) ? 'File path copied' : 'Couldn’t copy. The path is ' + current.path, { kind: 'success' });
       } }, icon('copy'), 'Copy file path'),
       h('a', { class: 'btn btn-secondary', href: item.motionUrl || item.imageUrl, target: '_blank', rel: 'noopener' }, icon('external'), item.motionUrl ? 'Open original' : 'Open image'),
       h('button', { class: 'btn btn-danger-ghost push-right', type: 'button', onclick: () => removeItem(item) }, icon('trash'), 'Delete')),
